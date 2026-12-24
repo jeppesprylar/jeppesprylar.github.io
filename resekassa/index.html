@@ -1,0 +1,4470 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1D2B53">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Resekassa">
+<title>Resekassa</title>
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+  :root {
+    --bg: #F4F7FB;
+    --card: #FFFFFF;
+    --ink: #162244;
+    --muted: #5C6B8A;
+    --line: #DCE4F2;
+    --navy: #1D2B53;
+    --navy-2: #24386E;
+    --accent: #0E9F6E;
+    --accent-dark: #0A7B55;
+    --accent-soft: #E6F7F0;
+    --amber: #F2B707;
+    --bad: #DC2626;
+    --bad-soft: #FEE2E2;
+    --radius: 18px;
+    --shadow: 0 2px 10px rgba(22, 34, 68, 0.06);
+    --shadow-lg: 0 12px 32px rgba(22, 34, 68, 0.18);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    min-height: 100dvh;
+  }
+
+  button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    border: 0;
+    background: none;
+  }
+
+  .app {
+    max-width: 560px;
+    margin: 0 auto;
+    min-height: 100dvh;
+    padding-bottom: calc(108px + var(--safe-bottom));
+  }
+
+  /* Header */
+  .hero {
+    background: linear-gradient(150deg, var(--navy) 0%, #0E5E75 100%);
+    color: #fff;
+    padding: calc(18px + var(--safe-top)) 18px 20px;
+    border-radius: 0 0 26px 26px;
+    box-shadow: 0 8px 24px rgba(29, 43, 83, 0.18);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+
+  .hero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-family: "Baloo 2", "Inter", system-ui, sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 19px;
+    transition: transform 0.12s ease, background 0.12s ease;
+  }
+
+  .icon-btn:active {
+    transform: scale(0.94);
+    background: rgba(255, 255, 255, 0.24);
+  }
+
+  .stats-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .total-block .label {
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0.78;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .total-amount {
+    font-family: "Baloo 2", "Inter", system-ui, sans-serif;
+    font-size: 38px;
+    font-weight: 800;
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .today-block {
+    text-align: right;
+  }
+
+  .today-block .label {
+    font-size: 12px;
+    opacity: 0.76;
+  }
+
+  .today-amount {
+    font-size: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+  }
+
+  .hero-pills {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+
+  .rate-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    transition: background 0.15s ease;
+  }
+
+  .rate-pill:active {
+    background: rgba(255, 255, 255, 0.28);
+  }
+
+  .rate-pill .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #34D399;
+    flex-shrink: 0;
+  }
+
+  .rate-pill.stale .dot {
+    background: var(--amber);
+  }
+
+  .private-tag {
+    font-size: 11px;
+    font-weight: 600;
+    opacity: 0.75;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .budget-bar-wrap {
+    margin-top: 12px;
+    display: none;
+  }
+
+  .budget-bar-wrap.show {
+    display: block;
+  }
+
+  .budget-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0.88;
+    margin-bottom: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .budget-track {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.2);
+    overflow: hidden;
+  }
+
+  .budget-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: #34D399;
+    transition: width 0.25s ease, background 0.25s ease;
+  }
+
+  .budget-fill.warn {
+    background: var(--amber);
+  }
+
+  .budget-fill.over {
+    background: #F87171;
+  }
+
+  /* Filter strip */
+  .controls {
+    padding: 14px 16px 6px;
+  }
+
+  .search-wrap {
+    position: relative;
+    margin-bottom: 10px;
+  }
+
+  .search-wrap span {
+    position: absolute;
+    left: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 15px;
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  .search-input {
+    width: 100%;
+    height: 42px;
+    padding: 0 36px 0 38px;
+    border-radius: 13px;
+    border: 1.5px solid var(--line);
+    background: var(--card);
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+
+  .search-input:focus {
+    border-color: var(--accent);
+  }
+
+  .search-clear {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: none;
+    place-items: center;
+    font-size: 14px;
+    color: var(--muted);
+    background: var(--bg);
+  }
+
+  .search-clear.show {
+    display: grid;
+  }
+
+  .chips {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    scrollbar-width: none;
+  }
+
+  .chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chip {
+    flex-shrink: 0;
+    padding: 8px 13px;
+    border-radius: 999px;
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    transition: all 0.12s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .chip.active {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: #fff;
+  }
+
+  /* Timeline list */
+  .list {
+    padding: 6px 16px 0;
+  }
+
+  .day-group {
+    margin-bottom: 18px;
+  }
+
+  .day-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 6px 4px 8px;
+    position: sticky;
+    top: 0;
+  }
+
+  .day-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: capitalize;
+  }
+
+  .day-total {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .item-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+    box-shadow: var(--shadow);
+    border: 1px solid rgba(220, 228, 242, 0.7);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+    cursor: pointer;
+  }
+
+  .item-card:active {
+    transform: scale(0.985);
+  }
+
+  .item-thumb {
+    width: 60px;
+    height: 60px;
+    border-radius: 13px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: #EDF2FA;
+    display: grid;
+    place-items: center;
+    font-size: 26px;
+    position: relative;
+  }
+
+  .item-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .thumb-count {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    background: rgba(15, 23, 42, 0.78);
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 1;
+    padding: 3px 6px;
+    border-radius: 999px;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+
+  .item-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .item-note {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .item-meta {
+    margin-top: 3px;
+    font-size: 12.5px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .item-cat {
+    background: var(--bg);
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  .item-prices {
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .item-sek {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--accent-dark);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .item-orig {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* Empty state */
+  .empty {
+    text-align: center;
+    padding: 46px 24px 36px;
+    color: var(--muted);
+  }
+
+  .empty-icon {
+    font-size: 54px;
+    margin-bottom: 10px;
+  }
+
+  .empty h2 {
+    margin: 0 0 8px;
+    font-family: "Baloo 2", "Inter", system-ui, sans-serif;
+    font-size: 22px;
+    color: var(--ink);
+  }
+
+  .empty p {
+    margin: 0 auto 20px;
+    max-width: 280px;
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+
+  /* Floating add button */
+  .fab-wrap {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(18px + var(--safe-bottom));
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 30;
+  }
+
+  .fab {
+    pointer-events: auto;
+    height: 58px;
+    padding: 0 26px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 17px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 8px 24px rgba(14, 159, 110, 0.42), 0 3px 0 var(--accent-dark);
+    transition: transform 0.12s ease, background 0.12s ease;
+  }
+
+  .fab:active {
+    transform: translateY(2px) scale(0.97);
+  }
+
+  .fab .plus {
+    font-size: 24px;
+    line-height: 1;
+    font-weight: 700;
+  }
+
+  /* Bottom Sheet / Modal */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    z-index: 50;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+
+  .backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: 560px;
+    margin: 0 auto;
+    background: var(--card);
+    border-radius: 26px 26px 0 0;
+    max-height: 92dvh;
+    overflow-y: auto;
+    z-index: 60;
+    transform: translateY(105%);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: var(--shadow-lg);
+    padding: 10px 18px calc(24px + var(--safe-bottom));
+  }
+
+  .sheet.open {
+    transform: translateY(0);
+  }
+
+  .sheet-handle {
+    width: 44px;
+    height: 5px;
+    border-radius: 999px;
+    background: #D6DFEE;
+    margin: 2px auto 14px;
+  }
+
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .sheet-head h2 {
+    margin: 0;
+    font-family: "Baloo 2", "Inter", system-ui, sans-serif;
+    font-size: 23px;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+
+  .close-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 18px;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+  }
+
+  /* Photo picker */
+  .photo-box {
+    border: 2px dashed var(--line);
+    border-radius: 18px;
+    background: #F8FAFE;
+    padding: 14px;
+    margin-bottom: 14px;
+    text-align: center;
+  }
+
+  .photo-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .photo-btn {
+    height: 50px;
+    border-radius: 14px;
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    font-weight: 700;
+    font-size: 14.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    color: var(--ink);
+    box-shadow: 0 2px 0 var(--line);
+  }
+
+  .photo-btn.primary {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: #fff;
+    box-shadow: 0 2px 0 #101A36;
+  }
+
+  .photo-grid {
+    display: none;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .photo-grid.show {
+    display: grid;
+  }
+
+  .photo-tile {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #0F172A;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+  }
+
+  .photo-tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .photo-tile-badge {
+    position: absolute;
+    left: 5px;
+    bottom: 5px;
+    background: rgba(15, 23, 42, 0.72);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+    padding: 3px 6px;
+    border-radius: 999px;
+  }
+
+  .photo-remove {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.78);
+    color: #fff;
+    font-size: 13px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+  }
+
+  .photo-status {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+
+  /* Form fields */
+  .field {
+    margin-bottom: 14px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .amount-row {
+    display: grid;
+    grid-template-columns: 1fr 112px;
+    gap: 10px;
+  }
+
+  .input, .select {
+    width: 100%;
+    height: 50px;
+    padding: 0 14px;
+    border-radius: 14px;
+    border: 1.5px solid var(--line);
+    background: #F8FAFE;
+    font-size: 16px;
+    font-weight: 600;
+    outline: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .input:focus, .select:focus {
+    border-color: var(--accent);
+    background: #fff;
+  }
+
+  .amount-input {
+    font-size: 24px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  .conversion-preview {
+    margin-top: 7px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    color: var(--accent-dark);
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .conversion-preview .rate-hint {
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0.85;
+  }
+
+  .note-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .mic-btn {
+    width: 50px;
+    height: 50px;
+    border-radius: 14px;
+    background: #EEF2FF;
+    color: var(--navy);
+    font-size: 21px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border: 1.5px solid var(--line);
+  }
+
+  .mic-btn.listening {
+    background: var(--bad-soft);
+    border-color: var(--bad);
+    color: var(--bad);
+    animation: pulse 1s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
+
+  .cat-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .cat-opt {
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: var(--bg);
+    border: 1.5px solid var(--line);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .cat-opt.active {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: #fff;
+  }
+
+  .row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .btn {
+    width: 100%;
+    height: 52px;
+    border-radius: 15px;
+    font-size: 16px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: transform 0.1s ease, opacity 0.15s ease;
+  }
+
+  .btn:active {
+    transform: scale(0.98);
+  }
+
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 3px 0 var(--accent-dark);
+  }
+
+  .btn-secondary {
+    background: var(--bg);
+    color: var(--ink);
+    border: 1.5px solid var(--line);
+  }
+
+  .btn-navy {
+    background: var(--navy);
+    color: #fff;
+    box-shadow: 0 3px 0 #101A36;
+  }
+
+  .btn-danger {
+    background: var(--bad-soft);
+    color: var(--bad);
+  }
+
+  .btn-stack {
+    display: grid;
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  /* Settings list */
+  .section-box {
+    background: #F8FAFE;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+
+  .section-title {
+    font-size: 13px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin: 0 0 10px;
+  }
+
+  .rate-info {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.45;
+    margin: 8px 0 0;
+  }
+
+  .helper {
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.45;
+    margin: 6px 0 0;
+  }
+
+  /* Lightbox */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 15, 30, 0.96);
+    z-index: 90;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 64px 16px calc(24px + var(--safe-bottom));
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .lightbox.open {
+    display: flex;
+  }
+
+  .lightbox img {
+    max-width: 100%;
+    max-height: 74dvh;
+    border-radius: 16px;
+    object-fit: contain;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+    will-change: transform;
+  }
+
+  .lightbox-count {
+    position: fixed;
+    top: calc(20px + var(--safe-top));
+    left: 16px;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 800;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lightbox-nav {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 28px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    z-index: 92;
+  }
+
+  .lightbox-nav:active {
+    background: rgba(255, 255, 255, 0.3);
+  }
+
+  .lightbox-nav.prev { left: 10px; }
+  .lightbox-nav.next { right: 10px; }
+  .lightbox-nav.hidden { display: none; }
+
+  .lightbox-caption {
+    color: #fff;
+    margin-top: 14px;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .lightbox-sub {
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 13px;
+    font-weight: 600;
+    margin-top: 4px;
+    text-align: center;
+  }
+
+  .lightbox-close {
+    position: fixed;
+    top: calc(16px + var(--safe-top));
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
+    font-size: 22px;
+    display: grid;
+    place-items: center;
+    z-index: 92;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(92px + var(--safe-bottom));
+    transform: translateX(-50%) translateY(16px);
+    background: #111827;
+    color: #fff;
+    padding: 11px 18px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 700;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 100;
+    max-width: calc(100vw - 32px);
+    text-align: center;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  /* Location picker & pin badge */
+  .loc-box {
+    background: #F8FAFE;
+    border: 1.5px solid var(--line);
+    border-radius: 14px;
+    padding: 12px;
+    display: grid;
+    gap: 10px;
+  }
+
+  .loc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .loc-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .loc-label {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .loc-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .loc-sub a {
+    color: var(--accent-dark);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .loc-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .loc-btn {
+    height: 42px;
+    padding: 0 12px;
+    border-radius: 12px;
+    background: var(--navy);
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .loc-btn.secondary {
+    background: var(--card);
+    color: var(--ink);
+    border: 1.5px solid var(--line);
+  }
+
+  .loc-btn:disabled {
+    opacity: 0.6;
+  }
+
+  .loc-clear {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  /* Full-screen Map Picker */
+  .map-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: var(--card);
+    display: none;
+    flex-direction: column;
+  }
+
+  .map-modal.open {
+    display: flex;
+  }
+
+  .map-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: calc(12px + var(--safe-top)) 14px 10px;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    gap: 10px;
+  }
+
+  .map-head h2 {
+    margin: 0;
+    font-family: "Baloo 2", "Inter", system-ui, sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+
+  .map-search {
+    display: flex;
+    gap: 8px;
+    padding: 10px 14px;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .map-search input {
+    flex: 1;
+    height: 42px;
+    padding: 0 13px;
+    border-radius: 12px;
+    border: 1.5px solid var(--line);
+    background: #F8FAFE;
+    font-size: 15px;
+    outline: none;
+  }
+
+  .map-search input:focus {
+    border-color: var(--accent);
+    background: #fff;
+  }
+
+  .map-search button {
+    height: 42px;
+    padding: 0 15px;
+    border-radius: 12px;
+    background: var(--navy);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .map-suggestions {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    top: 10px;
+    z-index: 20;
+    background: rgba(255, 255, 255, 0.98);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
+    overflow: hidden;
+    display: none;
+  }
+
+  .map-suggestions.show {
+    display: block;
+  }
+
+  .map-suggestion {
+    width: 100%;
+    text-align: left;
+    padding: 11px 14px;
+    border-bottom: 1px solid #EEF2F8;
+    font-size: 13.5px;
+    line-height: 1.3;
+    color: var(--ink);
+    display: block;
+  }
+
+  .map-suggestion:last-child {
+    border-bottom: 0;
+  }
+
+  .map-suggestion:active {
+    background: #EFF6FF;
+  }
+
+  .map-suggestion strong {
+    display: block;
+    font-size: 14px;
+  }
+
+  .map-suggestion span {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .map-layer-btn {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    z-index: 12;
+    height: 38px;
+    padding: 0 13px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.96);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 800;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+    border: 1px solid rgba(220, 228, 242, 0.9);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .map-stage {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    background: #E5ECF5;
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .map-stage.dragging {
+    cursor: grabbing;
+  }
+
+  .map-tiles {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .map-tile {
+    position: absolute;
+    width: 256px;
+    height: 256px;
+    image-rendering: auto;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  .map-pin {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -100%);
+    pointer-events: none;
+    z-index: 5;
+    filter: drop-shadow(0 4px 6px rgba(15, 23, 42, 0.35));
+    font-size: 40px;
+    line-height: 1;
+    transition: transform 0.12s ease;
+  }
+
+  .map-stage.dragging .map-pin {
+    transform: translate(-50%, -118%) scale(1.06);
+  }
+
+  .map-pin-shadow {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 12px;
+    height: 6px;
+    background: rgba(15, 23, 42, 0.35);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .map-controls {
+    position: absolute;
+    right: 12px;
+    bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 10;
+  }
+
+  .map-ctrl-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.96);
+    color: var(--ink);
+    font-size: 20px;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+    border: 1px solid rgba(220, 228, 242, 0.9);
+  }
+
+  .map-attr {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    z-index: 10;
+    background: rgba(255, 255, 255, 0.85);
+    color: var(--muted);
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    text-decoration: none;
+  }
+
+  .map-foot {
+    padding: 12px 14px calc(16px + var(--safe-bottom));
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    display: grid;
+    gap: 10px;
+  }
+
+  .map-picked-name {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .map-picked-coords {
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pin-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    background: #EFF6FF;
+    color: #1D4ED8;
+    border: 1px solid #BFDBFE;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    max-width: 170px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pin-link:active {
+    background: #DBEAFE;
+  }
+
+  /* Trip overview map */
+  .trip-day-chips {
+    display: flex;
+    gap: 7px;
+    overflow-x: auto;
+    padding: 8px 14px;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    scrollbar-width: none;
+  }
+
+  .trip-day-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .trip-route-svg,
+  .trip-pins {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .trip-route-svg {
+    width: 100%;
+    height: 100%;
+    z-index: 3;
+  }
+
+  .trip-pins {
+    z-index: 6;
+  }
+
+  .trip-pin {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    pointer-events: auto;
+    background: var(--navy);
+    color: #fff;
+    border: 2px solid #fff;
+    border-radius: 999px;
+    min-width: 30px;
+    height: 30px;
+    padding: 0 7px;
+    font-size: 12.5px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+  }
+
+  .trip-pin.active {
+    background: var(--accent);
+    transform: translate(-50%, -115%) scale(1.14);
+    z-index: 9;
+  }
+
+  .trip-popup {
+    display: none;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .trip-popup.show {
+    display: flex;
+  }
+
+  .trip-popup img,
+  .trip-popup .tpop-ph {
+    width: 62px;
+    height: 62px;
+    border-radius: 13px;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: #EDF2FA;
+    display: grid;
+    place-items: center;
+    font-size: 26px;
+  }
+
+  .trip-popup .tpop-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .trip-popup .tpop-title {
+    font-weight: 800;
+    font-size: 15.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .trip-popup .tpop-meta {
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .trip-popup .tpop-links {
+    display: flex;
+    gap: 12px;
+    margin-top: 5px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .trip-popup a {
+    color: #1D4ED8;
+    text-decoration: none;
+  }
+
+  .trip-popup button {
+    color: var(--accent-dark);
+    font-weight: 700;
+    padding: 0;
+  }
+
+  /* Print / PDF view */
+  @media print {
+    body {
+      background: #fff !important;
+      color: #111 !important;
+    }
+    .app {
+      max-width: none !important;
+      padding: 0 !important;
+    }
+    .hero {
+      position: static !important;
+      background: #1D2B53 !important;
+      color: #fff !important;
+      border-radius: 12px !important;
+      box-shadow: none !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+      margin-bottom: 14px;
+    }
+    .hero .icon-btn,
+    .hero .private-tag,
+    .controls,
+    .fab-wrap,
+    .backdrop,
+    .sheet,
+    .lightbox,
+    .toast {
+      display: none !important;
+    }
+    .day-group {
+      break-inside: avoid-page;
+    }
+    .day-header {
+      position: static !important;
+      border-bottom: 1px solid #DCE4F2;
+      margin-bottom: 6px;
+    }
+    .item-card {
+      box-shadow: none !important;
+      border: 1px solid #DCE4F2 !important;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .item-thumb {
+      width: 78px !important;
+      height: 78px !important;
+    }
+    .pin-link {
+      background: #EFF6FF !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+  }
+  /* === Apple-style Design System & Frosted Tab Bar === */
+  :root {
+    --bg: #F2F2F7;
+    --card: #FFFFFF;
+    --ink: #0F172A;
+    --muted: #64748B;
+    --line: rgba(15, 23, 42, 0.08);
+    --navy: #111827;
+    --accent: #0A84FF;
+    --accent-dark: #0066CC;
+    --accent-soft: #EBF5FF;
+    --green: #16A34A;
+    --green-soft: #EAFBF0;
+    --radius: 20px;
+    --shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
+  }
+
+  body {
+    background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    padding-bottom: calc(96px + var(--safe-bottom));
+  }
+
+  /* Frosted top navigation bar */
+  .hero {
+    background: rgba(242, 242, 247, 0.84);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    color: var(--ink);
+    padding: calc(10px + var(--safe-top)) 16px 10px;
+    border-radius: 0;
+    box-shadow: none;
+    border-bottom: 0.5px solid rgba(15, 23, 42, 0.08);
+  }
+
+  .hero-top {
+    margin-bottom: 0;
+  }
+
+  .brand-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+  }
+
+  .brand h1 {
+    font-family: inherit;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+
+  .rate-pill {
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--ink);
+    border: 0.5px solid rgba(15, 23, 42, 0.09);
+    padding: 6px 11px;
+    font-size: 12.5px;
+    font-weight: 700;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+  }
+
+  .rate-pill:active {
+    background: #FFFFFF;
+    transform: scale(0.97);
+  }
+
+  /* Apple Wallet-style summary card */
+  .wallet-card-wrap {
+    padding: 14px 16px 4px;
+  }
+
+  .wallet-card {
+    background: linear-gradient(145deg, #111827 0%, #1E293B 55%, #0F3A4A 100%);
+    color: #FFFFFF;
+    border-radius: 24px;
+    padding: 20px 20px 18px;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
+  .wallet-card .label {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0.72;
+  }
+
+  .wallet-card .total-amount {
+    font-family: inherit;
+    font-size: 40px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.08;
+    margin-top: 2px;
+  }
+
+  .wallet-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .wallet-stat .label {
+    font-size: 11px;
+    opacity: 0.68;
+  }
+
+  .wallet-stat .val {
+    font-size: 17px;
+    font-weight: 700;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .budget-bar-wrap {
+    margin-top: 14px;
+  }
+
+  .budget-track {
+    height: 6px;
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  /* Calm iOS search & category pills */
+  .controls {
+    padding: 12px 16px 4px;
+  }
+
+  .search-input {
+    height: 40px;
+    border-radius: 12px;
+    border: 0;
+    background: rgba(118, 118, 128, 0.12);
+    font-size: 15px;
+  }
+
+  .search-input:focus {
+    background: rgba(118, 118, 128, 0.16);
+  }
+
+  .chip {
+    border: 0;
+    background: #FFFFFF;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 13px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  }
+
+  .chip.active {
+    background: #111827;
+    color: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+  }
+
+  /* Clean iOS purchase cards */
+  .day-header {
+    position: static;
+    padding: 8px 4px 8px;
+  }
+
+  .day-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #6B7280;
+    letter-spacing: -0.01em;
+  }
+
+  .day-total {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #374151;
+  }
+
+  .item-card {
+    border-radius: 18px;
+    border: 0.5px solid rgba(15, 23, 42, 0.05);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    padding: 11px 13px;
+    gap: 13px;
+    margin-bottom: 9px;
+  }
+
+  .item-thumb {
+    width: 64px;
+    height: 64px;
+    border-radius: 14px;
+    box-shadow: 0 0 0 0.5px rgba(15, 23, 42, 0.08);
+  }
+
+  .item-note {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+
+  .item-sek {
+    color: var(--ink);
+    font-size: 16.5px;
+    font-weight: 800;
+  }
+
+  .item-cat {
+    background: #F2F2F7;
+    color: #374151;
+  }
+
+  .pin-link {
+    background: #EBF5FF;
+    color: #0066CC;
+    border: 0;
+    padding: 3px 9px;
+    font-weight: 600;
+  }
+
+  /* Frosted iOS Bottom Tab Bar */
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 35;
+    background: rgba(255, 255, 255, 0.86);
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    border-top: 0.5px solid rgba(15, 23, 42, 0.12);
+    padding: 6px 10px calc(8px + var(--safe-bottom));
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+    max-width: 560px;
+    margin: 0 auto;
+  }
+
+  .tab-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    color: #6B7280;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 4px 0;
+    border-radius: 12px;
+    transition: transform 0.1s ease, color 0.12s ease;
+  }
+
+  .tab-btn svg {
+    width: 23px;
+    height: 23px;
+    stroke-width: 2;
+  }
+
+  .tab-btn.active {
+    color: #0A84FF;
+  }
+
+  .tab-btn:active {
+    transform: scale(0.92);
+  }
+
+  .tab-add {
+    width: 48px;
+    height: 48px;
+    border-radius: 999px;
+    background: #111827;
+    color: #FFFFFF;
+    margin: -18px auto 0;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.28);
+    border: 3px solid rgba(255, 255, 255, 0.9);
+    transition: transform 0.12s ease;
+  }
+
+  .tab-add:active {
+    transform: scale(0.92);
+  }
+
+  .tab-add svg {
+    width: 24px;
+    height: 24px;
+    stroke-width: 2.6;
+  }
+
+  /* Polished iOS sheets */
+  .sheet {
+    background: #F2F2F7;
+    border-radius: 26px 26px 0 0;
+  }
+
+  .sheet-head h2 {
+    font-family: inherit;
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .section-box,
+  .photo-box {
+    background: #FFFFFF;
+    border: 0.5px solid rgba(15, 23, 42, 0.06);
+    border-radius: 18px;
+  }
+
+  .btn-primary {
+    background: #111827;
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+  }
+
+  .btn-navy {
+    background: #0A84FF;
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(10, 132, 255, 0.25);
+  }
+
+  .conversion-preview {
+    background: var(--green-soft);
+    color: #15803D;
+  }
+
+  .toast {
+    bottom: calc(88px + var(--safe-bottom));
+  }
+
+  @media print {
+    .tabbar,
+    .wallet-card-wrap .rate-pill {
+      display: none !important;
+    }
+    .wallet-card {
+      background: #111827 !important;
+      color: #fff !important;
+      box-shadow: none !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="hero">
+    <div class="hero-top">
+      <div class="brand">
+        <img src="icon.svg" alt="" class="brand-icon">
+        <div>
+          <h1 id="brandTitle">Resekassa</h1>
+        </div>
+      </div>
+      <button class="rate-pill" id="ratePill" type="button">
+        <span class="dot"></span>
+        <span id="ratePillText">1 EUR = 11,40 kr</span>
+      </button>
+    </div>
+  </header>
+
+  <section class="wallet-card-wrap">
+    <div class="wallet-card">
+      <div class="label" id="totalLabel">Totalt handlat</div>
+      <div class="total-amount" id="totalSek">0 kr</div>
+      <div class="wallet-meta">
+        <div class="wallet-stat">
+          <div class="label">Idag</div>
+          <div class="val" id="todaySek">0 kr</div>
+        </div>
+        <div class="wallet-stat">
+          <div class="label">Antal köp</div>
+          <div class="val" id="countStat">0 st</div>
+        </div>
+      </div>
+      <div class="budget-bar-wrap" id="budgetWrap">
+        <div class="budget-meta">
+          <span id="budgetLeftText"></span>
+          <span id="budgetTotalText"></span>
+        </div>
+        <div class="budget-track">
+          <div class="budget-fill" id="budgetFill" style="width:0%"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="controls" id="controlsBar">
+    <div class="search-wrap">
+      <span>🔎</span>
+      <input class="search-input" id="searchInput" type="search" placeholder="Sök kaffe, middag, plats…" autocomplete="off">
+      <button class="search-clear" id="searchClear" type="button" aria-label="Rensa sökning">✕</button>
+    </div>
+    <div class="chips" id="filterChips"></div>
+  </section>
+
+  <main class="list" id="purchaseList"></main>
+</div>
+
+<nav class="tabbar" aria-label="Navigering">
+  <button class="tab-btn active" type="button" id="btnTabHome" aria-label="Lista">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    <span>Lista</span>
+  </button>
+  <button class="tab-btn" type="button" id="btnOpenTripMap" aria-label="Resekarta">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z"/><path d="M9 3v15M15 6v15"/></svg>
+    <span>Karta</span>
+  </button>
+  <button class="tab-add" type="button" id="btnAdd" aria-label="Nytt köp">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+  <button class="tab-btn" type="button" id="btnOpenRates" aria-label="Valuta och växelkurs">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg>
+    <span>Kurs</span>
+  </button>
+  <button class="tab-btn" type="button" id="btnOpenSettings" aria-label="Mer och inställningar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09c-.74.02-1.25.44-1.51 1z"/></svg>
+    <span>Mer</span>
+  </button>
+</nav>
+
+<div class="backdrop" id="backdrop"></div>
+
+<!-- Add / Edit Sheet -->
+<section class="sheet" id="entrySheet" aria-label="Lägg till eller ändra köp">
+  <div class="sheet-handle"></div>
+  <div class="sheet-head">
+    <h2 id="entryTitle">Nytt köp</h2>
+    <button class="close-btn" type="button" data-close="entrySheet" aria-label="Stäng">✕</button>
+  </div>
+
+  <form id="entryForm" novalidate>
+    <div class="photo-box">
+      <div class="photo-grid" id="photoGrid"></div>
+      <div class="photo-actions">
+        <button class="photo-btn primary" type="button" id="btnTakePhoto">📷 Ta foto</button>
+        <button class="photo-btn" type="button" id="btnPickPhoto">🖼️ Välj bilder</button>
+      </div>
+      <div class="photo-status" id="photoStatus">Valfritt — bilderna komprimeras och sparas bara i mobilen.</div>
+      <input class="sr-only" type="file" id="cameraInput" accept="image/*" capture="environment">
+      <input class="sr-only" type="file" id="galleryInput" accept="image/*" multiple>
+    </div>
+
+    <div class="field">
+      <label for="amountInput">Pris</label>
+      <div class="amount-row">
+        <input class="input amount-input" id="amountInput" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" required>
+        <select class="select" id="currencySelect" aria-label="Valuta"></select>
+      </div>
+      <div class="conversion-preview" id="conversionPreview">
+        <span id="previewSek">≈ 0 kr</span>
+        <span class="rate-hint" id="previewRate"></span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="noteInput">Vad köpte du?</label>
+      <div class="note-row">
+        <input class="input" id="noteInput" type="text" placeholder="T.ex. cappuccino och croissant" autocomplete="off">
+        <button class="mic-btn hidden" id="btnMic" type="button" title="Diktera beskrivning" aria-label="Diktera beskrivning">🎤</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Kategori</label>
+      <div class="cat-grid" id="catGrid"></div>
+    </div>
+
+    <div class="field">
+      <label>Plats (valfritt)</label>
+      <div class="loc-box">
+        <div class="loc-top">
+          <div class="loc-info">
+            <div class="loc-label" id="locLabel">Ingen plats sparad</div>
+            <div class="loc-sub" id="locSub">Spara där du är eller placera en nål på kartan.</div>
+          </div>
+          <button class="loc-clear hidden" type="button" id="btnClearLoc" aria-label="Ta bort plats">✕</button>
+        </div>
+        <div class="loc-actions">
+          <button class="loc-btn" type="button" id="btnGetLoc">📍 Här jag är</button>
+          <button class="loc-btn secondary" type="button" id="btnOpenMap">🗺️ Välj på kartan</button>
+        </div>
+        <div class="loc-actions">
+          <button class="loc-btn secondary" type="button" id="btnLaunchGmaps">↗ Google Maps</button>
+          <button class="loc-btn secondary" type="button" id="btnPasteCoords">📋 Klistra in</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="row-2 field">
+      <div>
+        <label for="dateInput">Datum</label>
+        <input class="input" id="dateInput" type="date">
+      </div>
+      <div>
+        <label for="timeInput">Tid</label>
+        <input class="input" id="timeInput" type="time">
+      </div>
+    </div>
+
+    <div class="btn-stack">
+      <button class="btn btn-primary" type="submit" id="btnSaveEntry">Spara köp</button>
+      <button class="btn btn-danger hidden" type="button" id="btnDeleteEntry">🗑️ Ta bort köp</button>
+    </div>
+  </form>
+</section>
+
+<!-- Currency / Rates Sheet -->
+<section class="sheet" id="ratesSheet" aria-label="Valuta och växelkurs">
+  <div class="sheet-handle"></div>
+  <div class="sheet-head">
+    <h2>Valuta &amp; kurs</h2>
+    <button class="close-btn" type="button" data-close="ratesSheet" aria-label="Stäng">✕</button>
+  </div>
+
+  <div class="section-box">
+    <div class="section-title">Standardvaluta</div>
+    <div class="field" style="margin-bottom:10px;">
+      <select class="select" id="defaultCurrencySelect"></select>
+    </div>
+    <div class="field" style="margin-bottom:10px;">
+      <label for="manualRateInput" id="manualRateLabel">Kurs: 1 EUR i SEK</label>
+      <input class="input" id="manualRateInput" type="text" inputmode="decimal" placeholder="11,40">
+    </div>
+    <div class="btn-stack">
+      <button class="btn btn-navy" type="button" id="btnFetchRates">🌐 Hämta dagens kurs</button>
+      <button class="btn btn-primary" type="button" id="btnSaveRate">Spara kurs &amp; valuta</button>
+    </div>
+    <p class="rate-info" id="rateUpdatedInfo"></p>
+  </div>
+
+  <div class="section-box">
+    <div class="section-title">Lägg till egen valuta</div>
+    <div class="amount-row" style="grid-template-columns: 1fr 1fr;">
+      <input class="input" id="customCodeInput" type="text" maxlength="4" placeholder="Kod t.ex. MAD" style="text-transform:uppercase;">
+      <button class="btn btn-secondary" type="button" id="btnAddCustomCurrency" style="height:50px;">Lägg till</button>
+    </div>
+    <p class="helper">Gamla köp behåller alltid den kurs som gällde när du sparade dem.</p>
+  </div>
+</section>
+
+<!-- Settings & Backup Sheet -->
+<section class="sheet" id="settingsSheet" aria-label="Inställningar och backup">
+  <div class="sheet-handle"></div>
+  <div class="sheet-head">
+    <h2>Inställningar &amp; backup</h2>
+    <button class="close-btn" type="button" data-close="settingsSheet" aria-label="Stäng">✕</button>
+  </div>
+
+  <div class="section-box">
+    <div class="section-title">Resans namn</div>
+    <div class="amount-row" style="grid-template-columns: 1fr 100px;">
+      <input class="input" id="tripNameInput" type="text" placeholder="T.ex. Rom dec 2026" maxlength="60">
+      <button class="btn btn-primary" type="button" id="btnSaveTripName" style="height:50px;">Spara</button>
+    </div>
+    <p class="helper">Används som rubrik på omslaget när du exporterar din resedagbok.</p>
+  </div>
+
+  <div class="section-box">
+    <div class="section-title">Resebudget (valfritt)</div>
+    <div class="amount-row" style="grid-template-columns: 1fr 100px;">
+      <input class="input" id="budgetInput" type="text" inputmode="numeric" placeholder="T.ex. 10000">
+      <button class="btn btn-primary" type="button" id="btnSaveBudget" style="height:50px;">Spara</button>
+    </div>
+    <p class="helper">Lämna tomt om du inte vill ha en budgetstapel högst upp.</p>
+  </div>
+
+  <div class="section-box">
+    <div class="section-title">Säkerhetskopia</div>
+    <p class="helper" style="margin:0 0 12px;">Allt sparas lokalt i din mobil (IndexedDB). Gör gärna en backup då och då.</p>
+    <div class="btn-stack">
+      <button class="btn btn-primary" type="button" id="btnExportDiary">✨ Exportera resedagbok (HTML + karta)</button>
+      <button class="btn btn-secondary" type="button" id="btnPrintPdf">🖨️ Spara hela resan som PDF</button>
+      <button class="btn btn-secondary" type="button" id="btnExportJson">⬇️ Exportera backup (JSON med bilder)</button>
+      <button class="btn btn-secondary" type="button" id="btnExportCsv">📄 Exportera lista (CSV för Excel)</button>
+      <button class="btn btn-secondary" type="button" id="btnImportJson">⬆️ Importera backup (JSON)</button>
+      <input class="sr-only" type="file" id="importInput" accept="application/json,.json">
+    </div>
+  </div>
+
+  <div class="section-box">
+    <div class="section-title">Rensa</div>
+    <button class="btn btn-danger" type="button" id="btnClearAll">🗑️ Rensa alla köp</button>
+  </div>
+</section>
+
+<!-- Map Pin Picker Modal -->
+<div class="map-modal" id="mapModal" role="dialog" aria-modal="true" aria-label="Välj plats på kartan">
+  <div class="map-head">
+    <h2>Välj plats på kartan</h2>
+    <button class="close-btn" type="button" id="btnCloseMap" aria-label="Stäng karta">✕</button>
+  </div>
+  <form class="map-search" id="mapSearchForm">
+    <input id="mapSearchInput" type="search" placeholder="Sök plats eller klistra in koordinater / Maps-länk…" autocomplete="off">
+    <button type="submit">Sök</button>
+  </form>
+  <div class="map-stage" id="mapStage">
+    <div class="map-tiles" id="mapTiles"></div>
+    <div class="map-suggestions" id="mapSuggestions"></div>
+    <button class="map-layer-btn" type="button" id="mapLayerToggle">🛰️ Satellit</button>
+    <div class="map-pin-shadow"></div>
+    <div class="map-pin" aria-hidden="true">📍</div>
+    <div class="map-controls">
+      <button class="map-ctrl-btn" type="button" id="mapZoomIn" aria-label="Zooma in">+</button>
+      <button class="map-ctrl-btn" type="button" id="mapZoomOut" aria-label="Zooma ut">−</button>
+      <button class="map-ctrl-btn" type="button" id="mapLocateMe" aria-label="Min position" title="Min position">🎯</button>
+    </div>
+    <a class="map-attr" id="mapAttr" href="https://www.esri.com/" target="_blank" rel="noopener">© Esri</a>
+  </div>
+  <div class="map-foot">
+    <div>
+      <div class="map-picked-name" id="mapPickedName">Dra kartan så nålen hamnar rätt</div>
+      <div class="map-picked-coords" id="mapPickedCoords"></div>
+    </div>
+    <button class="btn btn-primary" type="button" id="btnConfirmMap">Använd denna plats</button>
+  </div>
+</div>
+
+<!-- Live Trip Overview Map Modal -->
+<div class="map-modal" id="tripMapModal" role="dialog" aria-modal="true" aria-label="Resekarta">
+  <div class="map-head">
+    <h2>🗺️ Resekarta</h2>
+    <button class="close-btn" type="button" id="btnCloseTripMap" aria-label="Stäng resekarta">✕</button>
+  </div>
+  <div class="trip-day-chips" id="tripDayChips"></div>
+  <div class="map-stage" id="tripMapStage">
+    <div class="map-tiles" id="tripMapTiles"></div>
+    <svg class="trip-route-svg" id="tripRouteSvg"></svg>
+    <div class="trip-pins" id="tripPins"></div>
+    <button class="map-layer-btn" type="button" id="tripLayerToggle">🛰️ Satellit</button>
+    <div class="map-controls">
+      <button class="map-ctrl-btn" type="button" id="tripZoomIn" aria-label="Zooma in">+</button>
+      <button class="map-ctrl-btn" type="button" id="tripZoomOut" aria-label="Zooma ut">−</button>
+      <button class="map-ctrl-btn" type="button" id="tripFitAll" aria-label="Visa alla" title="Visa alla">⌖</button>
+    </div>
+    <a class="map-attr" id="tripMapAttr" href="https://www.esri.com/" target="_blank" rel="noopener">© Esri World Street Map</a>
+  </div>
+  <div class="map-foot">
+    <div class="trip-popup" id="tripPopup"></div>
+    <div id="tripMapEmpty" class="map-picked-coords" style="display:none;">Inga köp med sparad plats ännu.</div>
+  </div>
+</div>
+
+<!-- Full-screen Photo Lightbox -->
+<div class="lightbox" id="lightbox">
+  <div class="lightbox-count" id="lightboxCount"></div>
+  <button class="lightbox-close" type="button" id="lightboxClose" aria-label="Stäng bild">✕</button>
+  <button class="lightbox-nav prev" type="button" id="lightboxPrev" aria-label="Föregående bild">‹</button>
+  <button class="lightbox-nav next" type="button" id="lightboxNext" aria-label="Nästa bild">›</button>
+  <img id="lightboxImg" alt="Förstorad bild">
+  <div class="lightbox-caption" id="lightboxCaption"></div>
+  <div class="lightbox-sub" id="lightboxSub"></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="dagbok.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const SETTINGS_KEY = 'resekassa-v1-settings';
+  const DB_NAME = 'resekassa-privat-v1';
+  const DB_STORE = 'purchases';
+  const DB_VERSION = 1;
+
+  const CATEGORIES = [
+    { id: 'kaffe',     label: 'Kaffe',      icon: '☕' },
+    { id: 'dryck',     label: 'Dryck',      icon: '🥤' },
+    { id: 'mat',       label: 'Mat',        icon: '🍽️' },
+    { id: 'shopping',  label: 'Shopping',   icon: '🛍️' },
+    { id: 'transport', label: 'Transport',  icon: '🚕' },
+    { id: 'boende',    label: 'Boende',     icon: '🏨' },
+    { id: 'upplevelse',label: 'Upplevelse', icon: '🎟️' },
+    { id: 'ovrigt',    label: 'Övrigt',     icon: '📦' }
+  ];
+
+  const DEFAULT_CURRENCIES = {
+    EUR: { name: 'Euro',                rate: 11.40 },
+    USD: { name: 'US-dollar',           rate: 10.60 },
+    GBP: { name: 'Brittiska pund',      rate: 13.40 },
+    THB: { name: 'Thailändska baht',    rate: 0.31  },
+    JPY: { name: 'Japanska yen',        rate: 0.070 },
+    DKK: { name: 'Danska kronor',       rate: 1.53  },
+    NOK: { name: 'Norska kronor',       rate: 0.96  },
+    CHF: { name: 'Schweizerfranc',      rate: 12.10 },
+    PLN: { name: 'Polska zloty',        rate: 2.65  },
+    CZK: { name: 'Tjeckiska koruna',    rate: 0.45  },
+    TRY: { name: 'Turkiska lira',       rate: 0.31  },
+    SEK: { name: 'Svenska kronor',      rate: 1     }
+  };
+
+  let settings = loadSettings();
+  let purchases = [];
+  let activeFilter = 'alla';
+  let searchQuery = '';
+  let editingId = null;
+  let editingRateOverride = null;
+  let currentPhotos = [];
+  let currentPhotoMeta = [];
+  let dateTimeTouched = false;
+  let currentLocation = null;
+  let selectedCategory = 'kaffe';
+  let dbPromise = null;
+  let toastTimer = null;
+  let speechRec = null;
+
+  // Helpers
+  const $ = (id) => document.getElementById(id);
+
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          defaultCurrency: parsed.defaultCurrency || 'EUR',
+          rates: { ...DEFAULT_CURRENCIES, ...(parsed.rates || {}) },
+          ratesUpdatedAt: parsed.ratesUpdatedAt || null,
+          budgetSek: parsed.budgetSek ? Number(parsed.budgetSek) : 0,
+          tripName: parsed.tripName || ''
+        };
+      }
+    } catch (_) {}
+    return {
+      defaultCurrency: 'EUR',
+      rates: structuredClone(DEFAULT_CURRENCIES),
+      ratesUpdatedAt: null,
+      budgetSek: 0,
+      tripName: ''
+    };
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch (_) {
+      showToast('Kunde inte spara inställningar.');
+    }
+  }
+
+  function getRate(code) {
+    if (code === 'SEK') return 1;
+    const entry = settings.rates[code];
+    return entry && Number(entry.rate) > 0 ? Number(entry.rate) : 1;
+  }
+
+  function parseNum(str) {
+    if (typeof str !== 'string') return Number(str);
+    const cleaned = str.replace(/\s+/g, '').replace(',', '.');
+    const n = parseFloat(cleaned);
+    return Number.isFinite(n) ? n : NaN;
+  }
+
+  function fmtSek(n, decimals = 0) {
+    const val = Number(n) || 0;
+    return val.toLocaleString('sv-SE', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals
+    }) + ' kr';
+  }
+
+  function fmtOrig(amount, currency) {
+    const val = Number(amount) || 0;
+    const d = currency === 'JPY' ? 0 : (Number.isInteger(val) ? 0 : 2);
+    return val.toLocaleString('sv-SE', {
+      minimumFractionDigits: d,
+      maximumFractionDigits: 2
+    }) + ' ' + currency;
+  }
+
+  function fmtRate(rate) {
+    const v = Number(rate) || 0;
+    const dec = v < 0.2 ? 4 : v < 2 ? 3 : 2;
+    return v.toLocaleString('sv-SE', {
+      minimumFractionDigits: dec,
+      maximumFractionDigits: dec
+    });
+  }
+
+  function todayIso() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function nowTime() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  function formatDayHeading(dateStr) {
+    const today = todayIso();
+    const yestDate = new Date();
+    yestDate.setDate(yestDate.getDate() - 1);
+    const yest = `${yestDate.getFullYear()}-${String(yestDate.getMonth() + 1).padStart(2, '0')}-${String(yestDate.getDate()).padStart(2, '0')}`;
+    if (dateStr === today) return 'Idag';
+    if (dateStr === yest) return 'Igår';
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'short' });
+  }
+
+  function catOf(id) {
+    return CATEGORIES.find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
+  }
+
+  function showToast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  // IndexedDB
+  function openDb() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(DB_STORE)) {
+          db.createObjectStore(DB_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return dbPromise;
+  }
+
+  async function dbGetAll() {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readonly');
+      const req = tx.objectStore(DB_STORE).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function dbPut(record) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).put(record);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function dbDelete(id) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function dbClear() {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  // Pure-JS JPEG EXIF reader (DateTimeOriginal & GPS) — runs before canvas compression strips metadata
+  function parseExifDate(str) {
+    if (typeof str !== 'string') return null;
+    const m = str.trim().match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2})/);
+    if (!m) return null;
+    return { dateStr: `${m[1]}-${m[2]}-${m[3]}`, timeStr: `${m[4]}:${m[5]}` };
+  }
+
+  function parseExifFromBuffer(buf) {
+    try {
+      const view = new DataView(buf);
+      if (view.byteLength < 14 || view.getUint16(0, false) !== 0xFFD8) return null;
+      let offset = 2;
+      while (offset + 4 < view.byteLength) {
+        if (view.getUint8(offset) !== 0xFF) return null;
+        // Skip optional JPEG 0xFF fill bytes before marker
+        while (offset + 1 < view.byteLength && view.getUint8(offset + 1) === 0xFF) offset++;
+        const marker = view.getUint16(offset, false);
+        if (marker === 0xFFDA || marker === 0xFFD9) break;
+        const segLen = view.getUint16(offset + 2, false);
+        if (segLen < 2 || offset + 2 + segLen > view.byteLength) break;
+        if (marker === 0xFFE1 && segLen >= 10) {
+          const sig =
+            String.fromCharCode(
+              view.getUint8(offset + 4),
+              view.getUint8(offset + 5),
+              view.getUint8(offset + 6),
+              view.getUint8(offset + 7)
+            );
+          if (sig === 'Exif' && view.getUint16(offset + 8, false) === 0) {
+            const tiff = offset + 10;
+            if (tiff + 8 > view.byteLength) return null;
+            const endian = view.getUint16(tiff, false);
+            const le = endian === 0x4949;
+            if (!le && endian !== 0x4D4D) return null;
+            if (view.getUint16(tiff + 2, le) !== 0x002A) return null;
+
+            const readIfd = (relOff) => {
+              const dir = tiff + relOff;
+              if (dir + 2 > view.byteLength) return {};
+              const count = view.getUint16(dir, le);
+              const out = {};
+              for (let i = 0; i < count; i++) {
+                const e = dir + 2 + i * 12;
+                if (e + 12 > view.byteLength) break;
+                const tag = view.getUint16(e, le);
+                const type = view.getUint16(e + 2, le);
+                const num = view.getUint32(e + 4, le);
+                const valOff = tiff + view.getUint32(e + 8, le);
+                if (type === 2) {
+                  // ASCII
+                  const p = num <= 4 ? e + 8 : valOff;
+                  if (p + num <= view.byteLength) {
+                    let s = '';
+                    for (let k = 0; k < num; k++) {
+                      const ch = view.getUint8(p + k);
+                      if (!ch) break;
+                      s += String.fromCharCode(ch);
+                    }
+                    out[tag] = s;
+                  }
+                } else if ((type === 4 || type === 13) && num === 1) {
+                  // LONG or IFD offset
+                  out[tag] = view.getUint32(e + 8, le);
+                } else if (type === 5 && num > 0 && valOff + num * 8 <= view.byteLength) {
+                  // RATIONAL array
+                  const arr = [];
+                  for (let k = 0; k < num; k++) {
+                    const n = view.getUint32(valOff + k * 8, le);
+                    const d = view.getUint32(valOff + k * 8 + 4, le);
+                    arr.push(d ? n / d : 0);
+                  }
+                  out[tag] = arr;
+                }
+              }
+              return out;
+            };
+
+            const ifd0 = readIfd(view.getUint32(tiff + 4, le));
+            const exifIfd = ifd0[0x8769] ? readIfd(ifd0[0x8769]) : {};
+            const gpsIfd = ifd0[0x8825] ? readIfd(ifd0[0x8825]) : {};
+
+            const dtRaw = exifIfd[0x9003] || exifIfd[0x9004] || ifd0[0x0132] || '';
+            const dt = parseExifDate(dtRaw);
+
+            let lat = null;
+            let lng = null;
+            if (Array.isArray(gpsIfd[0x0002]) && gpsIfd[0x0002].length >= 3 &&
+                Array.isArray(gpsIfd[0x0004]) && gpsIfd[0x0004].length >= 3) {
+              const toDeg = (arr) => arr[0] + arr[1] / 60 + arr[2] / 3600;
+              let rawLat = toDeg(gpsIfd[0x0002]);
+              let rawLng = toDeg(gpsIfd[0x0004]);
+              if (String(gpsIfd[0x0001] || '').toUpperCase().startsWith('S')) rawLat = -rawLat;
+              if (String(gpsIfd[0x0003] || '').toUpperCase().startsWith('W')) rawLng = -rawLng;
+              if (Number.isFinite(rawLat) && Number.isFinite(rawLng) &&
+                  Math.abs(rawLat) <= 90 && Math.abs(rawLng) <= 180 &&
+                  !(rawLat === 0 && rawLng === 0)) {
+                lat = Math.round(rawLat * 1e6) / 1e6;
+                lng = Math.round(rawLng * 1e6) / 1e6;
+              }
+            }
+
+            if (!dt && lat === null) return null;
+            return {
+              dateStr: dt ? dt.dateStr : null,
+              timeStr: dt ? dt.timeStr : null,
+              lat,
+              lng
+            };
+          }
+        }
+        offset += 2 + segLen;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function readExif(file) {
+    if (!file) return null;
+    try {
+      const slice = file.slice(0, 1024 * 1024);
+      const buf = slice.arrayBuffer
+        ? await slice.arrayBuffer()
+        : await new Promise((res, rej) => {
+            const r = new FileReader();
+            r.onload = () => res(r.result);
+            r.onerror = () => rej(r.error);
+            r.readAsArrayBuffer(slice);
+          });
+      return parseExifFromBuffer(buf);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Image compression
+  function compressImage(file, maxDim = 960, quality = 0.78) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Kunde inte läsa bilden.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Ogiltigt bildformat.'));
+        img.onload = () => {
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', quality);
+          const approxKb = Math.round((dataUrl.length * 3) / 4 / 1024);
+          resolve({ dataUrl, approxKb, w, h });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Currency selects
+  function renderCurrencySelects() {
+    const codes = Object.keys(settings.rates);
+    const build = (sel, selected) => {
+      sel.innerHTML = '';
+      codes.forEach((code) => {
+        const opt = document.createElement('option');
+        opt.value = code;
+        opt.textContent = code === 'SEK' ? 'SEK (kr)' : `${code}`;
+        if (code === selected) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    };
+    build($('currencySelect'), settings.defaultCurrency);
+    build($('defaultCurrencySelect'), settings.defaultCurrency);
+    $('defaultCurrencySelect').innerHTML = '';
+    codes.forEach((code) => {
+      const opt = document.createElement('option');
+      opt.value = code;
+      opt.textContent = `${code} — ${settings.rates[code].name || code}`;
+      if (code === settings.defaultCurrency) opt.selected = true;
+      $('defaultCurrencySelect').appendChild(opt);
+    });
+  }
+
+  function renderHeader() {
+    const total = purchases.reduce((sum, p) => sum + (Number(p.sek) || 0), 0);
+    const today = todayIso();
+    const todaySum = purchases
+      .filter((p) => p.dateStr === today)
+      .reduce((sum, p) => sum + (Number(p.sek) || 0), 0);
+
+    $('totalSek').textContent = fmtSek(Math.round(total));
+    $('todaySek').textContent = fmtSek(Math.round(todaySum));
+    if ($('countStat')) $('countStat').textContent = `${purchases.length} st`;
+    $('brandTitle').textContent = settings.tripName || 'Resekassa';
+
+    const cur = settings.defaultCurrency;
+    const rate = getRate(cur);
+    const pill = $('ratePill');
+    if (cur === 'SEK') {
+      $('ratePillText').textContent = 'Valuta: SEK';
+      pill.classList.remove('stale');
+    } else {
+      $('ratePillText').textContent = `1 ${cur} = ${fmtRate(rate)} kr`;
+      const isStale = !settings.ratesUpdatedAt || (Date.now() - settings.ratesUpdatedAt > 1000 * 60 * 60 * 48);
+      pill.classList.toggle('stale', isStale);
+    }
+
+    const budget = Number(settings.budgetSek) || 0;
+    const wrap = $('budgetWrap');
+    if (budget > 0) {
+      wrap.classList.add('show');
+      const pct = Math.min(100, (total / budget) * 100);
+      const left = budget - total;
+      const fill = $('budgetFill');
+      fill.style.width = `${pct}%`;
+      fill.classList.toggle('warn', pct >= 80 && pct < 100);
+      fill.classList.toggle('over', left < 0);
+      $('budgetLeftText').textContent = left >= 0
+        ? `${fmtSek(Math.round(left))} kvar`
+        : `${fmtSek(Math.round(Math.abs(left)))} över budget`;
+      $('budgetTotalText').textContent = `Budget ${fmtSek(Math.round(budget))}`;
+    } else {
+      wrap.classList.remove('show');
+    }
+  }
+
+  function renderFilterChips() {
+    const host = $('filterChips');
+    host.innerHTML = '';
+    const allChip = document.createElement('button');
+    allChip.type = 'button';
+    allChip.className = 'chip' + (activeFilter === 'alla' ? ' active' : '');
+    allChip.textContent = 'Alla';
+    allChip.onclick = () => {
+      activeFilter = 'alla';
+      renderFilterChips();
+      renderList();
+    };
+    host.appendChild(allChip);
+
+    CATEGORIES.forEach((c) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip' + (activeFilter === c.id ? ' active' : '');
+      btn.textContent = `${c.icon} ${c.label}`;
+      btn.onclick = () => {
+        activeFilter = c.id;
+        renderFilterChips();
+        renderList();
+      };
+      host.appendChild(btn);
+    });
+  }
+
+  function renderList() {
+    const list = $('purchaseList');
+    const q = searchQuery.trim().toLowerCase();
+
+    const filtered = purchases
+      .filter((p) => {
+        if (activeFilter !== 'alla' && p.category !== activeFilter) return false;
+        if (q) {
+          const cat = catOf(p.category).label.toLowerCase();
+          const note = (p.note || '').toLowerCase();
+          const cur = (p.currency || '').toLowerCase();
+          return note.includes(q) || cat.includes(q) || cur.includes(q);
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const ka = `${a.dateStr}T${a.timeStr || '00:00'}`;
+        const kb = `${b.dateStr}T${b.timeStr || '00:00'}`;
+        if (kb !== ka) return kb.localeCompare(ka);
+        return (b.ts || 0) - (a.ts || 0);
+      });
+
+    if (purchases.length === 0) {
+      $('controlsBar').classList.add('hidden');
+      list.innerHTML = `
+        <div class="empty">
+          <div class="empty-icon">☕</div>
+          <h2>Inga köp ännu</h2>
+          <p>Tryck på <strong>+ Nytt köp</strong> för att ta en bild, skriva vad det kostade och räkna om till svenska kronor.</p>
+        </div>
+      `;
+      return;
+    }
+
+    $('controlsBar').classList.remove('hidden');
+
+    if (filtered.length === 0) {
+      list.innerHTML = `
+        <div class="empty">
+          <div class="empty-icon">🔎</div>
+          <h2>Inget matchar</h2>
+          <p>Prova ett annat sökord eller välj <strong>Alla</strong> kategorier.</p>
+        </div>
+      `;
+      return;
+    }
+
+    // Group by day
+    const groups = new Map();
+    for (const item of filtered) {
+      const key = item.dateStr || todayIso();
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
+    }
+
+    list.innerHTML = '';
+    for (const [dateStr, items] of groups.entries()) {
+      const dayTotal = items.reduce((s, x) => s + (Number(x.sek) || 0), 0);
+      const group = document.createElement('section');
+      group.className = 'day-group';
+
+      const header = document.createElement('div');
+      header.className = 'day-header';
+      header.innerHTML = `
+        <span class="day-title">${escapeHtml(formatDayHeading(dateStr))}</span>
+        <span class="day-total">${fmtSek(Math.round(dayTotal))}</span>
+      `;
+      group.appendChild(header);
+
+      for (const item of items) {
+        const cat = catOf(item.category);
+        const card = document.createElement('article');
+        card.className = 'item-card';
+
+        const imgs = itemImages(item);
+        const thumb = document.createElement('div');
+        thumb.className = 'item-thumb';
+        if (imgs.length) {
+          const img = document.createElement('img');
+          img.src = imgs[0];
+          img.alt = item.note || cat.label;
+          thumb.appendChild(img);
+          if (imgs.length > 1) {
+            const badge = document.createElement('span');
+            badge.className = 'thumb-count';
+            badge.textContent = `1/${imgs.length}`;
+            thumb.appendChild(badge);
+          }
+          thumb.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openLightbox(item, 0);
+          });
+        } else {
+          thumb.textContent = cat.icon;
+        }
+
+        const pinHtml = item.location && Number.isFinite(Number(item.location.lat)) && Number.isFinite(Number(item.location.lng))
+          ? `<a class="pin-link" href="${escapeHtml(mapsUrl(item.location.lat, item.location.lng))}" target="_blank" rel="noopener" data-pin="1">📍 ${escapeHtml(item.location.label || 'Karta')}</a>`
+          : '';
+
+        const body = document.createElement('div');
+        body.className = 'item-body';
+        body.innerHTML = `
+          <div class="item-note">${escapeHtml(item.note || cat.label)}</div>
+          <div class="item-meta">
+            <span class="item-cat">${cat.icon} ${escapeHtml(cat.label)}</span>
+            <span>${escapeHtml(item.timeStr || '')}</span>
+            ${pinHtml}
+          </div>
+        `;
+        const pinEl = body.querySelector('[data-pin]');
+        if (pinEl) pinEl.addEventListener('click', (e) => e.stopPropagation());
+
+        const prices = document.createElement('div');
+        prices.className = 'item-prices';
+        const showOrig = item.currency && item.currency !== 'SEK';
+        prices.innerHTML = `
+          <div class="item-sek">${fmtSek(Math.round(item.sek))}</div>
+          ${showOrig ? `<div class="item-orig">${escapeHtml(fmtOrig(item.amount, item.currency))}</div>` : ''}
+        `;
+
+        card.appendChild(thumb);
+        card.appendChild(body);
+        card.appendChild(prices);
+        card.addEventListener('click', () => openEditEntry(item));
+        group.appendChild(card);
+      }
+
+      list.appendChild(group);
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // Sheets
+  function openSheet(id) {
+    document.querySelectorAll('.sheet').forEach((s) => s.classList.remove('open'));
+    $('backdrop').classList.add('open');
+    $(id).classList.add('open');
+  }
+
+  function closeAllSheets() {
+    document.querySelectorAll('.sheet').forEach((s) => s.classList.remove('open'));
+    $('backdrop').classList.remove('open');
+    stopSpeech();
+  }
+
+  function itemImages(item) {
+    if (!item) return [];
+    if (Array.isArray(item.images) && item.images.length) {
+      return item.images.filter((s) => typeof s === 'string' && s.length > 0);
+    }
+    return item.imageDataUrl ? [item.imageDataUrl] : [];
+  }
+
+  let lbSlides = [];
+  let lbIndex = 0;
+
+  function renderLightboxSlide() {
+    if (!lbSlides.length) return;
+    const slide = lbSlides[lbIndex];
+    const item = slide.item;
+    const img = $('lightboxImg');
+    img.style.transition = 'none';
+    img.style.transform = 'translateX(0)';
+    img.src = slide.src;
+    const cat = catOf(item.category);
+    $('lightboxCaption').textContent = `${item.note || cat.label} — ${fmtSek(Math.round(item.sek))}`;
+    const subParts = [];
+    if (slide.imgTotal > 1) subParts.push(`Bild ${slide.imgIdx + 1} av ${slide.imgTotal}`);
+    if (item.currency && item.currency !== 'SEK') subParts.push(fmtOrig(item.amount, item.currency));
+    if (item.location && item.location.label) subParts.push(`📍 ${item.location.label}`);
+    if (item.timeStr) subParts.push(item.timeStr);
+    $('lightboxSub').textContent = subParts.join(' · ');
+    $('lightboxCount').textContent = `${lbIndex + 1} / ${lbSlides.length}`;
+    const hasMany = lbSlides.length > 1;
+    $('lightboxPrev').classList.toggle('hidden', !hasMany);
+    $('lightboxNext').classList.toggle('hidden', !hasMany);
+  }
+
+  function stepLightbox(delta) {
+    if (lbSlides.length < 2) return;
+    lbIndex = (lbIndex + delta + lbSlides.length) % lbSlides.length;
+    renderLightboxSlide();
+  }
+
+  function openLightbox(item, startImgIdx = 0) {
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = purchases
+      .filter((p) => {
+        if (!itemImages(p).length) return false;
+        if (activeFilter !== 'alla' && p.category !== activeFilter) return false;
+        if (q) {
+          const cat = catOf(p.category).label.toLowerCase();
+          const note = (p.note || '').toLowerCase();
+          const cur = (p.currency || '').toLowerCase();
+          return note.includes(q) || cat.includes(q) || cur.includes(q);
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const ka = `${a.dateStr}T${a.timeStr || '00:00'}`;
+        const kb = `${b.dateStr}T${b.timeStr || '00:00'}`;
+        if (kb !== ka) return kb.localeCompare(ka);
+        return (b.ts || 0) - (a.ts || 0);
+      });
+    lbSlides = [];
+    for (const p of filtered) {
+      const imgs = itemImages(p);
+      imgs.forEach((src, imgIdx) => {
+        lbSlides.push({ item: p, src, imgIdx, imgTotal: imgs.length });
+      });
+    }
+    if (!lbSlides.length) return;
+    const found = lbSlides.findIndex((s) => s.item.id === item.id && s.imgIdx === startImgIdx);
+    const fallback = lbSlides.findIndex((s) => s.item.id === item.id);
+    lbIndex = found >= 0 ? found : Math.max(0, fallback);
+    renderLightboxSlide();
+    $('lightbox').classList.add('open');
+  }
+
+  // Entry form
+  function renderCategoryPicker() {
+    const grid = $('catGrid');
+    grid.innerHTML = '';
+    CATEGORIES.forEach((c) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cat-opt' + (selectedCategory === c.id ? ' active' : '');
+      btn.textContent = `${c.icon} ${c.label}`;
+      btn.onclick = () => {
+        selectedCategory = c.id;
+        renderCategoryPicker();
+      };
+      grid.appendChild(btn);
+    });
+  }
+
+  function setPhotos(list, infoText) {
+    currentPhotos = Array.isArray(list) ? list.filter((s) => typeof s === 'string' && s.length > 0) : [];
+    const grid = $('photoGrid');
+    grid.innerHTML = '';
+    if (currentPhotos.length) {
+      currentPhotos.forEach((src, idx) => {
+        const tile = document.createElement('div');
+        tile.className = 'photo-tile';
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = `Bild ${idx + 1}`;
+        tile.appendChild(img);
+        if (idx === 0 && currentPhotos.length > 1) {
+          const badge = document.createElement('span');
+          badge.className = 'photo-tile-badge';
+          badge.textContent = 'Omslag';
+          tile.appendChild(badge);
+        }
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'photo-remove';
+        rm.setAttribute('aria-label', `Ta bort bild ${idx + 1}`);
+        rm.textContent = '✕';
+        rm.onclick = () => {
+          currentPhotos.splice(idx, 1);
+          currentPhotoMeta.splice(idx, 1);
+          setPhotos(currentPhotos);
+        };
+        tile.appendChild(rm);
+        grid.appendChild(tile);
+      });
+      grid.classList.add('show');
+      const totalKb = Math.round(currentPhotos.reduce((sum, s) => sum + s.length * 0.75 / 1024, 0));
+      const label = currentPhotos.length === 1 ? '1 bild' : `${currentPhotos.length} bilder`;
+      $('photoStatus').textContent = infoText || `${label} (~${totalKb} KB) — sparas bara i mobilen.`;
+    } else {
+      grid.classList.remove('show');
+      $('photoStatus').textContent = 'Valfritt — bilderna komprimeras och sparas bara i mobilen.';
+    }
+  }
+
+  function updateConversionPreview() {
+    const cur = $('currencySelect').value;
+    const val = parseNum($('amountInput').value);
+    const rate = (editingId && editingRateOverride && editingRateOverride.currency === cur)
+      ? editingRateOverride.rate
+      : getRate(cur);
+
+    if (!Number.isFinite(val) || val <= 0) {
+      $('previewSek').textContent = '≈ 0 kr';
+    } else {
+      const sek = val * rate;
+      $('previewSek').textContent = `≈ ${fmtSek(sek, sek < 100 ? 2 : 0)}`;
+    }
+    $('previewRate').textContent = cur === 'SEK' ? 'Ingen omräkning' : `Kurs 1 ${cur} = ${fmtRate(rate)} kr`;
+  }
+
+  function openNewEntry() {
+    editingId = null;
+    editingRateOverride = null;
+    $('entryTitle').textContent = 'Nytt köp';
+    $('btnSaveEntry').textContent = 'Spara köp';
+    $('btnDeleteEntry').classList.add('hidden');
+    $('amountInput').value = '';
+    $('currencySelect').value = settings.defaultCurrency;
+    $('noteInput').value = '';
+    $('dateInput').value = todayIso();
+    $('timeInput').value = nowTime();
+    selectedCategory = 'kaffe';
+    currentLocation = null;
+    currentPhotoMeta = [];
+    dateTimeTouched = false;
+    renderLocationBox();
+    setPhotos([]);
+    renderCategoryPicker();
+    updateConversionPreview();
+    openSheet('entrySheet');
+    setTimeout(() => $('amountInput').focus(), 220);
+  }
+
+  function openEditEntry(item) {
+    editingId = item.id;
+    editingRateOverride = { currency: item.currency, rate: Number(item.rateUsed) || getRate(item.currency) };
+    $('entryTitle').textContent = 'Ändra köp';
+    $('btnSaveEntry').textContent = 'Spara ändring';
+    $('btnDeleteEntry').classList.remove('hidden');
+    $('amountInput').value = String(item.amount).replace('.', ',');
+    if (!settings.rates[item.currency]) {
+      settings.rates[item.currency] = { name: item.currency, rate: editingRateOverride.rate };
+      renderCurrencySelects();
+    }
+    $('currencySelect').value = item.currency;
+    $('noteInput').value = item.note || '';
+    $('dateInput').value = item.dateStr || todayIso();
+    $('timeInput').value = item.timeStr || nowTime();
+    selectedCategory = item.category || 'ovrigt';
+    currentLocation = item.location ? { ...item.location } : null;
+    dateTimeTouched = true;
+    renderLocationBox();
+    const existingPhotos = itemImages(item);
+    currentPhotoMeta = Array.isArray(item.imageMeta)
+      ? existingPhotos.map((_, i) => (item.imageMeta[i] ? { ...item.imageMeta[i] } : null))
+      : existingPhotos.map(() => null);
+    setPhotos(existingPhotos, existingPhotos.length ? `${existingPhotos.length === 1 ? '1 sparad bild' : `${existingPhotos.length} sparade bilder`} (tryck ✕ för att ta bort).` : null);
+    renderCategoryPicker();
+    updateConversionPreview();
+    openSheet('entrySheet');
+  }
+
+  async function handlePhotoFiles(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f && f.type.startsWith('image/'));
+    if (!files.length) return;
+    let added = 0;
+    let failed = 0;
+    const exifApplied = [];
+    let pendingGeo = null;
+
+    for (let i = 0; i < files.length; i++) {
+      $('photoStatus').textContent = files.length > 1
+        ? `Komprimerar bild ${i + 1} av ${files.length}…`
+        : 'Läser bild…';
+      try {
+        // Read EXIF from original file BEFORE canvas compression strips it
+        const exif = await readExif(files[i]);
+        const { dataUrl } = await compressImage(files[i]);
+        currentPhotos.push(dataUrl);
+        currentPhotoMeta.push(exif ? { ...exif } : null);
+        added++;
+
+        if (exif && !dateTimeTouched && (exif.dateStr || exif.timeStr)) {
+          if (exif.dateStr) $('dateInput').value = exif.dateStr;
+          if (exif.timeStr) $('timeInput').value = exif.timeStr;
+          dateTimeTouched = true;
+          exifApplied.push('datum & tid');
+        }
+        if (exif && exif.lat !== null && exif.lng !== null && !currentLocation) {
+          currentLocation = {
+            lat: exif.lat,
+            lng: exif.lng,
+            label: `${exif.lat.toFixed(4)}, ${exif.lng.toFixed(4)}`,
+            source: 'exif'
+          };
+          pendingGeo = { lat: exif.lat, lng: exif.lng };
+          renderLocationBox();
+          exifApplied.push('plats');
+        }
+      } catch (_) {
+        failed++;
+      }
+    }
+
+    const totalKb = Math.round(currentPhotos.reduce((sum, s) => sum + s.length * 0.75 / 1024, 0));
+    const countLabel = currentPhotos.length === 1 ? '1 bild' : `${currentPhotos.length} bilder`;
+    const uniqueApplied = Array.from(new Set(exifApplied));
+    const hasExifGps = uniqueApplied.includes('plats');
+    const hasExifTime = uniqueApplied.includes('datum & tid');
+    let statusMsg = null;
+    if (uniqueApplied.length) {
+      const gpsNote = hasExifGps ? '' : ' (ingen GPS-plats i bilden)';
+      statusMsg = `${countLabel} (~${totalKb} KB) · Hämtade ${uniqueApplied.join(' och ')} från bilden${gpsNote}.`;
+    }
+    setPhotos(currentPhotos, statusMsg);
+
+    if (uniqueApplied.length) {
+      const icon = hasExifGps ? '📍' : '🕒';
+      showToast(`${icon} Hämtade ${uniqueApplied.join(' och ')} från bilden!`);
+    }
+    if (pendingGeo) {
+      const targetLat = pendingGeo.lat;
+      const targetLng = pendingGeo.lng;
+      reverseGeocode(targetLat, targetLng).then((label) => {
+        if (label && currentLocation && currentLocation.lat === targetLat && currentLocation.lng === targetLng) {
+          currentLocation.label = label;
+          renderLocationBox();
+        }
+      }).catch(() => {});
+    }
+    if (failed) {
+      showToast(added ? `${added} bild(er) lades till, ${failed} kunde inte läsas.` : 'Kunde inte läsa bilden. Prova en annan.');
+    }
+  }
+
+  // Speech dictation
+  function initSpeech() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) return;
+    const btn = $('btnMic');
+    btn.classList.remove('hidden');
+    btn.addEventListener('click', () => {
+      if (speechRec) {
+        stopSpeech();
+        return;
+      }
+      speechRec = new SpeechRec();
+      speechRec.lang = 'sv-SE';
+      speechRec.interimResults = false;
+      speechRec.maxAlternatives = 1;
+      btn.classList.add('listening');
+      speechRec.onresult = (e) => {
+        const transcript = e.results?.[0]?.[0]?.transcript || '';
+        if (transcript) {
+          const cur = $('noteInput').value.trim();
+          $('noteInput').value = cur ? `${cur} ${transcript}` : transcript;
+        }
+      };
+      speechRec.onerror = () => showToast('Kunde inte höra vad du sa.');
+      speechRec.onend = () => stopSpeech();
+      try {
+        speechRec.start();
+      } catch (_) {
+        stopSpeech();
+      }
+    });
+  }
+
+  function stopSpeech() {
+    if (speechRec) {
+      try { speechRec.stop(); } catch (_) {}
+      speechRec = null;
+    }
+    $('btnMic').classList.remove('listening');
+  }
+
+  // Rates sheet
+  function openRatesSheet() {
+    renderCurrencySelects();
+    syncRateField();
+    updateRateInfoText();
+    openSheet('ratesSheet');
+  }
+
+  function syncRateField() {
+    const code = $('defaultCurrencySelect').value;
+    $('manualRateLabel').textContent = code === 'SEK'
+      ? 'Svenska kronor (alltid 1)'
+      : `Kurs: 1 ${code} i SEK`;
+    $('manualRateInput').value = fmtRate(getRate(code)).replace(/\s/g, '');
+    $('manualRateInput').disabled = (code === 'SEK');
+  }
+
+  function updateRateInfoText() {
+    const el = $('rateUpdatedInfo');
+    if (settings.ratesUpdatedAt) {
+      const dt = new Date(settings.ratesUpdatedAt);
+      el.textContent = `Senast hämtad: ${dt.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })} kl ${dt.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })} (källa: open.er-api.com).`;
+    } else {
+      el.textContent = 'Du använder startkurser. Tryck "Hämta dagens kurs" när du har nät, eller skriv in egen kurs.';
+    }
+  }
+
+  async function fetchLiveRates() {
+    const btn = $('btnFetchRates');
+    btn.disabled = true;
+    btn.textContent = 'Hämtar kurser…';
+    try {
+      const res = await fetch('https://open.er-api.com/v6/latest/SEK', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (!data || !data.rates) throw new Error('Ogiltigt svar');
+      let updated = 0;
+      for (const code of Object.keys(settings.rates)) {
+        if (code === 'SEK') continue;
+        const perSek = data.rates[code];
+        if (perSek && perSek > 0) {
+          settings.rates[code].rate = 1 / perSek;
+          updated++;
+        }
+      }
+      settings.ratesUpdatedAt = Date.now();
+      saveSettings();
+      syncRateField();
+      updateRateInfoText();
+      renderHeader();
+      updateConversionPreview();
+      showToast(`Uppdaterade ${updated} valutakurser!`);
+    } catch (_) {
+      showToast('Kunde inte hämta dagens kurs. Är du offline?');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🌐 Hämta dagens kurs';
+    }
+  }
+
+  // Backup export/import
+  function exportJson() {
+    const payload = {
+      app: 'Resekassa',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      settings,
+      purchases
+    };
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+    downloadBlob(blob, `resekassa-backup-${todayIso()}.json`);
+    showToast('Backup sparad!');
+  }
+
+  function mapsUrl(lat, lng) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
+  }
+
+  function renderLocationBox() {
+    if (currentLocation && Number.isFinite(Number(currentLocation.lat)) && Number.isFinite(Number(currentLocation.lng))) {
+      const lat = Number(currentLocation.lat);
+      const lng = Number(currentLocation.lng);
+      $('locLabel').textContent = currentLocation.label || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      $('locSub').innerHTML = `<a href="${escapeHtml(mapsUrl(lat, lng))}" target="_blank" rel="noopener">Öppna nål i Google Maps ↗</a>`;
+      $('btnClearLoc').classList.remove('hidden');
+      $('btnGetLoc').textContent = '↻ Uppdatera';
+    } else {
+      $('locLabel').textContent = 'Ingen plats sparad';
+      $('locSub').textContent = 'Spara där du är eller placera en nål på kartan.';
+      $('btnClearLoc').classList.add('hidden');
+      $('btnGetLoc').textContent = '📍 Här jag är';
+    }
+  }
+
+  async function reverseGeocode(lat, lng) {
+    let label = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=16&accept-language=sv`,
+        { cache: 'no-store' }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const a = data.address || {};
+        const area = a.neighbourhood || a.suburb || a.quarter || a.road || a.village || a.town;
+        const city = a.city || a.town || a.municipality || a.county;
+        if (area && city && area !== city) {
+          label = `${area}, ${city}`;
+        } else if (city || area || data.name) {
+          label = data.name || area || city;
+        }
+      }
+    } catch (_) {}
+    return label;
+  }
+
+  async function captureLocation() {
+    if (!navigator.geolocation) {
+      showToast('GPS stöds inte i denna webbläsare.');
+      return;
+    }
+    const btn = $('btnGetLoc');
+    btn.disabled = true;
+    btn.textContent = 'Söker GPS…';
+    $('locSub').textContent = 'Hämtar din position…';
+
+    try {
+      const pos = await new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 12000,
+          maximumAge: 60000
+        });
+      });
+      const lat = Math.round(pos.coords.latitude * 1e6) / 1e6;
+      const lng = Math.round(pos.coords.longitude * 1e6) / 1e6;
+      const label = await reverseGeocode(lat, lng);
+
+      currentLocation = { lat, lng, label };
+      renderLocationBox();
+      showToast('Plats sparad!');
+    } catch (err) {
+      const msg = err && err.code === 1
+        ? 'Tillåt platsbehörighet i webbläsaren.'
+        : 'Kunde inte hämta GPS just nu.';
+      showToast(msg);
+      renderLocationBox();
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // Interactive zero-dependency map pin picker (Esri Street + Esri Satellite, ingen API-nyckel)
+  const MAP_TILE = 256;
+  const MAP_MIN_Z = 3;
+  const MAP_MAX_Z = 18;
+  const MAP_LAYERS = {
+    street: {
+      url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`,
+      attr: '© Esri World Street Map',
+      attrHref: 'https://www.esri.com/',
+      toggleLabel: '🛰️ Satellit',
+      maxZ: 18
+    },
+    satellite: {
+      url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
+      attr: '© Esri World Imagery',
+      attrHref: 'https://www.esri.com/',
+      toggleLabel: '🗺️ Karta',
+      maxZ: 18
+    }
+  };
+  const mapState = {
+    lat: 41.9028,
+    lng: 12.4964,
+    z: 15,
+    layer: 'street',
+    label: '',
+    dragging: false,
+    startX: 0,
+    startY: 0,
+    startWorldX: 0,
+    startWorldY: 0,
+    pinchStartDist: 0,
+    pinchStartZ: 15,
+    pointers: new Map(),
+    geocodeTimer: null,
+    reqId: 0
+  };
+
+  function parseLatLngFromText(text) {
+    const s = String(text || '').trim();
+    if (!s) return null;
+    // Match Google Maps @lat,lng
+    let m = s.match(/@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/);
+    if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+    // Match ?q=lat,lng or ?query=lat,lng or ?ll=lat,lng
+    m = s.match(/[?&](?:q|query|ll)=(-?\d{1,2}\.\d+)(?:,|%2C)\s*(-?\d{1,3}\.\d+)/i);
+    if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+    // Match raw coordinates: "41.8986, 12.4769"
+    m = s.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
+    if (m) {
+      const lat = parseFloat(m[1]);
+      const lng = parseFloat(m[2]);
+      if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
+    }
+    return null;
+  }
+
+  function hideMapSuggestions() {
+    const box = $('mapSuggestions');
+    box.classList.remove('show');
+    box.innerHTML = '';
+  }
+
+  function latLngToWorld(lat, lng, z) {
+    const scale = MAP_TILE * Math.pow(2, z);
+    const x = ((lng + 180) / 360) * scale;
+    const clampedLat = Math.max(-85.0511, Math.min(85.0511, lat));
+    const sinLat = Math.sin((clampedLat * Math.PI) / 180);
+    const y = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale;
+    return { x, y };
+  }
+
+  function worldToLatLng(x, y, z) {
+    const scale = MAP_TILE * Math.pow(2, z);
+    let lng = (x / scale) * 360 - 180;
+    while (lng < -180) lng += 360;
+    while (lng > 180) lng -= 360;
+    const n = Math.PI - (2 * Math.PI * y) / scale;
+    const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+    return {
+      lat: Math.max(-85.0511, Math.min(85.0511, lat)),
+      lng
+    };
+  }
+
+  function renderMapTiles() {
+    const stage = $('mapStage');
+    const tilesHost = $('mapTiles');
+    const w = stage.clientWidth;
+    const h = stage.clientHeight;
+    if (!w || !h) return;
+
+    const layer = MAP_LAYERS[mapState.layer] || MAP_LAYERS.street;
+    if (mapState.z > layer.maxZ) mapState.z = layer.maxZ;
+    const z = mapState.z;
+    const maxTile = Math.pow(2, z);
+    const center = latLngToWorld(mapState.lat, mapState.lng, z);
+    const topLeftX = center.x - w / 2;
+    const topLeftY = center.y - h / 2;
+
+    const startTX = Math.floor(topLeftX / MAP_TILE);
+    const endTX = Math.floor((topLeftX + w) / MAP_TILE);
+    const startTY = Math.max(0, Math.floor(topLeftY / MAP_TILE));
+    const endTY = Math.min(maxTile - 1, Math.floor((topLeftY + h) / MAP_TILE));
+
+    const needed = new Set();
+    for (let ty = startTY; ty <= endTY; ty++) {
+      for (let tx = startTX; tx <= endTX; tx++) {
+        const wrappedX = ((tx % maxTile) + maxTile) % maxTile;
+        const key = `${mapState.layer}_${z}_${wrappedX}_${ty}`;
+        needed.add(key);
+        const left = Math.round(tx * MAP_TILE - topLeftX);
+        const top = Math.round(ty * MAP_TILE - topLeftY);
+
+        let img = tilesHost.querySelector(`[data-k="${key}"]`);
+        if (!img) {
+          img = document.createElement('img');
+          img.className = 'map-tile';
+          img.dataset.k = key;
+          img.alt = '';
+          img.draggable = false;
+          img.src = layer.url(z, wrappedX, ty);
+          tilesHost.appendChild(img);
+        }
+        img.style.left = `${left}px`;
+        img.style.top = `${top}px`;
+      }
+    }
+
+    tilesHost.querySelectorAll('.map-tile').forEach((img) => {
+      if (!needed.has(img.dataset.k)) img.remove();
+    });
+
+    $('mapLayerToggle').textContent = layer.toggleLabel;
+    $('mapAttr').textContent = layer.attr;
+    $('mapAttr').href = layer.attrHref;
+    $('mapPickedCoords').textContent = `${mapState.lat.toFixed(5)}, ${mapState.lng.toFixed(5)} · zoom ${z}`;
+  }
+
+  function scheduleMapGeocode() {
+    clearTimeout(mapState.geocodeTimer);
+    $('mapPickedName').textContent = 'Letar platsnamn…';
+    const lat = Math.round(mapState.lat * 1e6) / 1e6;
+    const lng = Math.round(mapState.lng * 1e6) / 1e6;
+    const id = ++mapState.reqId;
+    mapState.geocodeTimer = setTimeout(async () => {
+      const label = await reverseGeocode(lat, lng);
+      if (id !== mapState.reqId) return;
+      mapState.label = label;
+      $('mapPickedName').textContent = label;
+    }, 450);
+  }
+
+  function openMapPicker() {
+    hideMapSuggestions();
+    if (currentLocation && Number.isFinite(Number(currentLocation.lat)) && Number.isFinite(Number(currentLocation.lng))) {
+      mapState.lat = Number(currentLocation.lat);
+      mapState.lng = Number(currentLocation.lng);
+      mapState.z = 16;
+      mapState.label = currentLocation.label || '';
+    } else {
+      const withLoc = purchases.find((p) => p.location && Number.isFinite(Number(p.location.lat)));
+      if (withLoc) {
+        mapState.lat = Number(withLoc.location.lat);
+        mapState.lng = Number(withLoc.location.lng);
+        mapState.z = 15;
+      } else {
+        mapState.lat = 59.3293;
+        mapState.lng = 18.0686;
+        mapState.z = 12;
+      }
+      mapState.label = '';
+    }
+
+    $('mapModal').classList.add('open');
+    $('mapPickedName').textContent = mapState.label || 'Dra kartan så nålen hamnar rätt';
+    requestAnimationFrame(() => {
+      renderMapTiles();
+      if (!mapState.label) scheduleMapGeocode();
+    });
+  }
+
+  function closeMapPicker() {
+    $('mapModal').classList.remove('open');
+    hideMapSuggestions();
+    clearTimeout(mapState.geocodeTimer);
+  }
+
+  function centerMapOnMe() {
+    hideMapSuggestions();
+    if (!navigator.geolocation) {
+      showToast('GPS stöds inte i denna webbläsare.');
+      return;
+    }
+    showToast('Hämtar din position…');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        mapState.lat = pos.coords.latitude;
+        mapState.lng = pos.coords.longitude;
+        mapState.z = Math.max(mapState.z, 17);
+        renderMapTiles();
+        scheduleMapGeocode();
+      },
+      () => showToast('Kunde inte hämta GPS just nu.'),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  }
+
+  async function searchMapPlace(query) {
+    const q = query.trim();
+    if (!q) return;
+
+    // Direktstöd för inklistrad Google Maps-länk eller koordinater
+    const parsed = parseLatLngFromText(q);
+    if (parsed) {
+      hideMapSuggestions();
+      mapState.lat = parsed.lat;
+      mapState.lng = parsed.lng;
+      mapState.z = 17;
+      renderMapTiles();
+      scheduleMapGeocode();
+      showToast('Hittade koordinater!');
+      return;
+    }
+
+    $('mapPickedName').textContent = 'Söker…';
+    hideMapSuggestions();
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&limit=5&accept-language=sv`,
+        { cache: 'no-store' }
+      );
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const list = await res.json();
+      if (!list || !list.length) {
+        showToast('Hittade ingen plats.');
+        $('mapPickedName').textContent = mapState.label || 'Dra kartan så nålen hamnar rätt';
+        return;
+      }
+
+      if (list.length === 1) {
+        mapState.lat = parseFloat(list[0].lat);
+        mapState.lng = parseFloat(list[0].lon);
+        mapState.z = 17;
+        renderMapTiles();
+        scheduleMapGeocode();
+        return;
+      }
+
+      const box = $('mapSuggestions');
+      box.innerHTML = '';
+      list.forEach((item) => {
+        const parts = String(item.display_name || '').split(',').map((s) => s.trim());
+        const title = item.name || parts[0] || q;
+        const sub = parts.slice(1, 4).join(', ');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'map-suggestion';
+        btn.innerHTML = `<strong>${escapeHtml(title)}</strong>${sub ? `<span>${escapeHtml(sub)}</span>` : ''}`;
+        btn.onclick = () => {
+          hideMapSuggestions();
+          mapState.lat = parseFloat(item.lat);
+          mapState.lng = parseFloat(item.lon);
+          mapState.z = 17;
+          renderMapTiles();
+          scheduleMapGeocode();
+        };
+        box.appendChild(btn);
+      });
+      box.classList.add('show');
+      $('mapPickedName').textContent = 'Välj rätt träff ovan';
+    } catch (_) {
+      showToast('Kunde inte söka just nu. Är du offline?');
+    }
+  }
+
+  function exportCsv() {
+    const rows = [
+      ['Datum', 'Tid', 'Kategori', 'Beskrivning', 'Belopp', 'Valuta', 'Kurs', 'SEK', 'Plats', 'Google Maps'].join(';')
+    ];
+    for (const p of purchases) {
+      const cat = catOf(p.category).label;
+      const note = `"${String(p.note || '').replace(/"/g, '""')}"`;
+      const locLabel = p.location && p.location.label
+        ? `"${String(p.location.label).replace(/"/g, '""')}"`
+        : '';
+      const mapLink = p.location && Number.isFinite(Number(p.location.lat)) && Number.isFinite(Number(p.location.lng))
+        ? mapsUrl(p.location.lat, p.location.lng)
+        : '';
+      rows.push([
+        p.dateStr,
+        p.timeStr || '',
+        cat,
+        note,
+        String(p.amount).replace('.', ','),
+        p.currency,
+        String(p.rateUsed).replace('.', ','),
+        String(Math.round((Number(p.sek) || 0) * 100) / 100).replace('.', ','),
+        locLabel,
+        mapLink
+      ].join(';'));
+    }
+    const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+    downloadBlob(blob, `resekassa-${todayIso()}.csv`);
+    showToast('CSV-lista sparad!');
+  }
+
+  function exportDiaryHtml() {
+    if (!window.ResekassaDagbok || !window.ResekassaDagbok.buildDiaryHtml) {
+      showToast('Kunde inte skapa resedagboken.');
+      return;
+    }
+    const title = settings.tripName || 'Min resa';
+    const html = window.ResekassaDagbok.buildDiaryHtml({
+      title,
+      purchases,
+      categories: CATEGORIES
+    });
+    const slug = title.toLowerCase().replace(/[^a-zåäö0-9]+/g, '-').replace(/^-|-$/g, '') || 'resa';
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    downloadBlob(blob, `resedagbok-${slug}-${todayIso()}.html`);
+    showToast('Resedagbok exporterad!');
+  }
+
+  // Live Trip Overview Map (shows all saved pins + chronological route)
+  const tripMap = {
+    lat: 59.3293,
+    lng: 18.0686,
+    z: 12,
+    layer: 'street',
+    day: 'all',
+    selectedId: null,
+    pins: [],
+    dragging: false,
+    sx: 0,
+    sy: 0,
+    wx: 0,
+    wy: 0
+  };
+
+  function tripActivePins() {
+    return tripMap.day === 'all' ? tripMap.pins : tripMap.pins.filter((p) => p.dateStr === tripMap.day);
+  }
+
+  function tripFitBounds() {
+    const pts = tripActivePins();
+    if (!pts.length) {
+      $('tripMapEmpty').style.display = 'block';
+      $('tripPopup').classList.remove('show');
+      renderTripMap();
+      return;
+    }
+    $('tripMapEmpty').style.display = 'none';
+    if (pts.length === 1) {
+      tripMap.lat = pts[0].lat;
+      tripMap.lng = pts[0].lng;
+      tripMap.z = 16;
+      renderTripMap();
+      return;
+    }
+    const lats = pts.map((p) => p.lat);
+    const lngs = pts.map((p) => p.lng);
+    const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+    const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+    tripMap.lat = (minLat + maxLat) / 2;
+    tripMap.lng = (minLng + maxLng) / 2;
+    const w = $('tripMapStage').clientWidth || 390;
+    const h = $('tripMapStage').clientHeight || 520;
+    let bestZ = 3;
+    for (let z = 17; z >= 3; z--) {
+      const a = latLngToWorld(maxLat, minLng, z);
+      const b = latLngToWorld(minLat, maxLng, z);
+      if (Math.abs(b.x - a.x) < w - 70 && Math.abs(b.y - a.y) < h - 90) {
+        bestZ = z;
+        break;
+      }
+    }
+    tripMap.z = bestZ;
+    renderTripMap();
+  }
+
+  function showTripPopup(pin) {
+    const box = $('tripPopup');
+    if (!pin) {
+      tripMap.selectedId = null;
+      box.classList.remove('show');
+      renderTripPins();
+      return;
+    }
+    tripMap.selectedId = pin.item.id;
+    const cat = catOf(pin.item.category);
+    const coverImg = itemImages(pin.item)[0];
+    const ph = coverImg
+      ? `<img src="${coverImg}" alt="">`
+      : `<div class="tpop-ph">${cat.icon}</div>`;
+    const orig = pin.item.currency && pin.item.currency !== 'SEK' ? ` (${fmtOrig(pin.item.amount, pin.item.currency)})` : '';
+    box.innerHTML = `
+      ${ph}
+      <div class="tpop-body">
+        <div class="tpop-title">${pin.idx}. ${escapeHtml(pin.item.note || cat.label)}</div>
+        <div class="tpop-meta">${fmtSek(Math.round(pin.item.sek))}${escapeHtml(orig)} · ${escapeHtml(pin.label)}</div>
+        <div class="tpop-links">
+          <a href="${escapeHtml(mapsUrl(pin.lat, pin.lng))}" target="_blank" rel="noopener">Google Maps ↗</a>
+          <button type="button" id="tpopEdit">Ändra köp</button>
+        </div>
+      </div>
+    `;
+    const editBtn = box.querySelector('#tpopEdit');
+    if (editBtn) {
+      editBtn.onclick = () => {
+        closeTripMap();
+        openEditEntry(pin.item);
+      };
+    }
+    box.classList.add('show');
+    renderTripPins();
+  }
+
+  function renderTripPins() {
+    const stage = $('tripMapStage');
+    const w = stage.clientWidth;
+    const h = stage.clientHeight;
+    if (!w || !h) return;
+    const c = latLngToWorld(tripMap.lat, tripMap.lng, tripMap.z);
+    const tx0 = c.x - w / 2;
+    const ty0 = c.y - h / 2;
+    const pts = tripActivePins();
+    const coords = pts.map((p) => {
+      const pw = latLngToWorld(p.lat, p.lng, tripMap.z);
+      return { p, x: pw.x - tx0, y: pw.y - ty0 };
+    });
+
+    const svg = $('tripRouteSvg');
+    if (coords.length > 1) {
+      const d = coords.map((o, i) => `${i ? 'L' : 'M'}${o.x.toFixed(1)},${o.y.toFixed(1)}`).join(' ');
+      svg.innerHTML = `<path d="${d}" fill="none" stroke="#1D2B53" stroke-width="4" stroke-dasharray="8 6" stroke-linecap="round" opacity="0.72"/>`;
+    } else {
+      svg.innerHTML = '';
+    }
+
+    const host = $('tripPins');
+    host.innerHTML = '';
+    coords.forEach((o) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'trip-pin' + (tripMap.selectedId === o.p.item.id ? ' active' : '');
+      b.style.left = `${o.x}px`;
+      b.style.top = `${o.y}px`;
+      b.textContent = o.p.idx;
+      b.onclick = (e) => {
+        e.stopPropagation();
+        showTripPopup(o.p);
+      };
+      host.appendChild(b);
+    });
+  }
+
+  function renderTripMap() {
+    const stage = $('tripMapStage');
+    const tilesHost = $('tripMapTiles');
+    const w = stage.clientWidth;
+    const h = stage.clientHeight;
+    if (!w || !h) return;
+
+    const layer = MAP_LAYERS[tripMap.layer] || MAP_LAYERS.street;
+    if (tripMap.z > layer.maxZ) tripMap.z = layer.maxZ;
+    const z = tripMap.z;
+    const maxTile = Math.pow(2, z);
+    const center = latLngToWorld(tripMap.lat, tripMap.lng, z);
+    const topLeftX = center.x - w / 2;
+    const topLeftY = center.y - h / 2;
+
+    const startTX = Math.floor(topLeftX / MAP_TILE);
+    const endTX = Math.floor((topLeftX + w) / MAP_TILE);
+    const startTY = Math.max(0, Math.floor(topLeftY / MAP_TILE));
+    const endTY = Math.min(maxTile - 1, Math.floor((topLeftY + h) / MAP_TILE));
+
+    const needed = new Set();
+    for (let ty = startTY; ty <= endTY; ty++) {
+      for (let tx = startTX; tx <= endTX; tx++) {
+        const wrappedX = ((tx % maxTile) + maxTile) % maxTile;
+        const key = `${tripMap.layer}_${z}_${wrappedX}_${ty}`;
+        needed.add(key);
+        let img = tilesHost.querySelector(`[data-k="${key}"]`);
+        if (!img) {
+          img = document.createElement('img');
+          img.className = 'map-tile';
+          img.dataset.k = key;
+          img.alt = '';
+          img.draggable = false;
+          img.src = layer.url(z, wrappedX, ty);
+          tilesHost.appendChild(img);
+        }
+        img.style.left = `${Math.round(tx * MAP_TILE - topLeftX)}px`;
+        img.style.top = `${Math.round(ty * MAP_TILE - topLeftY)}px`;
+      }
+    }
+    tilesHost.querySelectorAll('.map-tile').forEach((im) => {
+      if (!needed.has(im.dataset.k)) im.remove();
+    });
+
+    $('tripLayerToggle').textContent = layer.toggleLabel;
+    $('tripMapAttr').textContent = layer.attr;
+    $('tripMapAttr').href = layer.attrHref;
+    renderTripPins();
+  }
+
+  function openTripMap() {
+    const sortedWithLoc = [...purchases]
+      .filter((p) => p.location && Number.isFinite(Number(p.location.lat)) && Number.isFinite(Number(p.location.lng)))
+      .sort((a, b) => {
+        const ka = `${a.dateStr || ''}T${a.timeStr || '00:00'}`;
+        const kb = `${b.dateStr || ''}T${b.timeStr || '00:00'}`;
+        if (ka !== kb) return ka.localeCompare(kb);
+        return (a.ts || 0) - (b.ts || 0);
+      });
+
+    tripMap.pins = sortedWithLoc.map((item, i) => ({
+      idx: i + 1,
+      item,
+      dateStr: item.dateStr || '',
+      lat: Number(item.location.lat),
+      lng: Number(item.location.lng),
+      label: item.location.label || `${Number(item.location.lat).toFixed(4)}, ${Number(item.location.lng).toFixed(4)}`
+    }));
+    tripMap.day = 'all';
+
+    const chips = $('tripDayChips');
+    chips.innerHTML = '';
+    const days = Array.from(new Set(tripMap.pins.map((p) => p.dateStr).filter(Boolean))).sort();
+    const addChip = (val, label) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (tripMap.day === val ? ' active' : '');
+      b.textContent = label;
+      b.onclick = () => {
+        tripMap.day = val;
+        chips.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
+        b.classList.add('active');
+        const active = tripActivePins();
+        showTripPopup(active[0] || null);
+        tripFitBounds();
+      };
+      chips.appendChild(b);
+    };
+    if (tripMap.pins.length) {
+      addChip('all', `Alla (${tripMap.pins.length})`);
+      days.forEach((d, idx) => {
+        const count = tripMap.pins.filter((p) => p.dateStr === d).length;
+        addChip(d, `Dag ${idx + 1} (${count})`);
+      });
+    }
+
+    $('tripMapModal').classList.add('open');
+    requestAnimationFrame(() => {
+      tripFitBounds();
+      showTripPopup(tripMap.pins[0] || null);
+    });
+  }
+
+  function closeTripMap() {
+    $('tripMapModal').classList.remove('open');
+  }
+
+  function printTrip() {
+    const prevFilter = activeFilter;
+    const prevQuery = searchQuery;
+    activeFilter = 'alla';
+    searchQuery = '';
+    $('searchInput').value = '';
+    $('searchClear').classList.remove('show');
+    renderFilterChips();
+    renderList();
+    closeAllSheets();
+    setTimeout(() => {
+      window.print();
+      activeFilter = prevFilter;
+      searchQuery = prevQuery;
+      $('searchInput').value = prevQuery;
+      $('searchClear').classList.toggle('show', prevQuery.length > 0);
+      renderFilterChips();
+      renderList();
+    }, 260);
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function importJson(file) {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      const list = Array.isArray(data) ? data : (Array.isArray(data.purchases) ? data.purchases : null);
+      if (!list) throw new Error('Fel format i filen.');
+      let added = 0;
+      for (const item of list) {
+        if (!item || !item.id) continue;
+        await dbPut(item);
+        added++;
+      }
+      if (data.settings && typeof data.settings === 'object') {
+        settings = {
+          ...settings,
+          ...data.settings,
+          rates: { ...settings.rates, ...(data.settings.rates || {}) }
+        };
+        saveSettings();
+      }
+      purchases = await dbGetAll();
+      renderCurrencySelects();
+      renderHeader();
+      renderList();
+      showToast(`Importerade ${added} köp!`);
+    } catch (_) {
+      showToast('Kunde inte läsa backup-filen.');
+    }
+  }
+
+  // Events
+  function bindEvents() {
+    $('btnAdd').onclick = openNewEntry;
+    if ($('btnTabHome')) $('btnTabHome').onclick = () => {
+      closeAllSheets();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    $('btnOpenTripMap').onclick = openTripMap;
+    $('btnCloseTripMap').onclick = closeTripMap;
+    $('btnOpenRates').onclick = openRatesSheet;
+    $('ratePill').onclick = openRatesSheet;
+    $('btnOpenSettings').onclick = () => {
+      $('tripNameInput').value = settings.tripName || '';
+      $('budgetInput').value = settings.budgetSek > 0 ? String(settings.budgetSek) : '';
+      openSheet('settingsSheet');
+    };
+
+    $('backdrop').onclick = closeAllSheets;
+    document.querySelectorAll('[data-close]').forEach((btn) => {
+      btn.onclick = closeAllSheets;
+    });
+
+    $('lightboxClose').onclick = () => $('lightbox').classList.remove('open');
+    $('lightboxPrev').onclick = (e) => { e.stopPropagation(); stepLightbox(-1); };
+    $('lightboxNext').onclick = (e) => { e.stopPropagation(); stepLightbox(1); };
+    $('lightbox').onclick = (e) => {
+      if (e.target === $('lightbox')) $('lightbox').classList.remove('open');
+    };
+
+    // Swipe left/right between photos
+    let lbStartX = 0;
+    let lbDeltaX = 0;
+    let lbSwiping = false;
+    $('lightbox').addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button') || lbSlides.length < 2) return;
+      lbSwiping = true;
+      lbStartX = e.clientX;
+      lbDeltaX = 0;
+      $('lightboxImg').style.transition = 'none';
+    });
+    $('lightbox').addEventListener('pointermove', (e) => {
+      if (!lbSwiping) return;
+      lbDeltaX = e.clientX - lbStartX;
+      $('lightboxImg').style.transform = `translateX(${lbDeltaX}px)`;
+    });
+    const endLbSwipe = () => {
+      if (!lbSwiping) return;
+      lbSwiping = false;
+      const img = $('lightboxImg');
+      img.style.transition = 'transform 0.2s ease';
+      if (Math.abs(lbDeltaX) > 60) {
+        stepLightbox(lbDeltaX < 0 ? 1 : -1);
+      } else {
+        img.style.transform = 'translateX(0)';
+      }
+      lbDeltaX = 0;
+    };
+    $('lightbox').addEventListener('pointerup', endLbSwipe);
+    $('lightbox').addEventListener('pointercancel', endLbSwipe);
+
+    document.addEventListener('keydown', (e) => {
+      if ($('lightbox').classList.contains('open')) {
+        if (e.key === 'ArrowRight') { stepLightbox(1); return; }
+        if (e.key === 'ArrowLeft') { stepLightbox(-1); return; }
+      }
+      if (e.key === 'Escape') {
+        if ($('tripMapModal').classList.contains('open')) {
+          closeTripMap();
+          return;
+        }
+        if ($('mapModal').classList.contains('open')) {
+          closeMapPicker();
+          return;
+        }
+        $('lightbox').classList.remove('open');
+        closeAllSheets();
+      }
+    });
+
+    // Search
+    $('searchInput').addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      $('searchClear').classList.toggle('show', searchQuery.length > 0);
+      renderList();
+    });
+    $('searchClear').onclick = () => {
+      searchQuery = '';
+      $('searchInput').value = '';
+      $('searchClear').classList.remove('show');
+      renderList();
+    };
+
+    // Photo inputs
+    $('btnTakePhoto').onclick = () => $('cameraInput').click();
+    $('btnPickPhoto').onclick = () => $('galleryInput').click();
+    $('cameraInput').onchange = (e) => {
+      handlePhotoFiles(e.target.files);
+      e.target.value = '';
+    };
+    $('galleryInput').onchange = (e) => {
+      handlePhotoFiles(e.target.files);
+      e.target.value = '';
+    };
+    $('btnGetLoc').onclick = captureLocation;
+    $('btnOpenMap').onclick = openMapPicker;
+    $('btnCloseMap').onclick = closeMapPicker;
+    $('btnLaunchGmaps').onclick = () => {
+      let url = 'https://www.google.com/maps';
+      if (currentLocation && Number.isFinite(Number(currentLocation.lat)) && Number.isFinite(Number(currentLocation.lng))) {
+        url = `https://www.google.com/maps/@${currentLocation.lat},${currentLocation.lng},17z`;
+      } else {
+        const withLoc = purchases.find((p) => p.location && Number.isFinite(Number(p.location.lat)));
+        if (withLoc) url = `https://www.google.com/maps/@${withLoc.location.lat},${withLoc.location.lng},15z`;
+      }
+      window.open(url, '_blank', 'noopener');
+      showToast('Håll fingret på platsen → kopiera koordinaterna!');
+    };
+    $('btnPasteCoords').onclick = async () => {
+      let text = '';
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        try {
+          text = await navigator.clipboard.readText();
+        } catch (_) {}
+      }
+      let parsed = parseLatLngFromText(text);
+      if (!parsed) {
+        const manual = prompt('Klistra in koordinater (t.ex. 41.8986, 12.4769) eller en Google Maps-länk:', text || '');
+        if (!manual) return;
+        parsed = parseLatLngFromText(manual);
+      }
+      if (!parsed) {
+        showToast('Hittade inga koordinater i texten. (Korta maps.app.goo.gl-länkar funkar tyvärr inte.)');
+        return;
+      }
+      const lat = Math.round(parsed.lat * 1e6) / 1e6;
+      const lng = Math.round(parsed.lng * 1e6) / 1e6;
+      $('locLabel').textContent = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      $('locSub').textContent = 'Letar platsnamn…';
+      const label = await reverseGeocode(lat, lng);
+      currentLocation = { lat, lng, label };
+      renderLocationBox();
+      showToast(`Plats sparad: ${label}`);
+    };
+    $('btnClearLoc').onclick = () => {
+      currentLocation = null;
+      renderLocationBox();
+    };
+    $('mapSearchForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      searchMapPlace($('mapSearchInput').value);
+    });
+    $('mapLayerToggle').onclick = () => {
+      mapState.layer = mapState.layer === 'street' ? 'satellite' : 'street';
+      renderMapTiles();
+    };
+    $('mapZoomIn').onclick = () => {
+      const maxZ = (MAP_LAYERS[mapState.layer] || MAP_LAYERS.street).maxZ;
+      if (mapState.z < maxZ) {
+        mapState.z++;
+        renderMapTiles();
+      }
+    };
+    $('mapZoomOut').onclick = () => {
+      if (mapState.z > MAP_MIN_Z) {
+        mapState.z--;
+        renderMapTiles();
+      }
+    };
+    $('mapLocateMe').onclick = centerMapOnMe;
+    $('btnConfirmMap').onclick = () => {
+      const lat = Math.round(mapState.lat * 1e6) / 1e6;
+      const lng = Math.round(mapState.lng * 1e6) / 1e6;
+      currentLocation = {
+        lat,
+        lng,
+        label: mapState.label || `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+      };
+      renderLocationBox();
+      closeMapPicker();
+      showToast('Plats vald på kartan!');
+    };
+
+    const mapStage = $('mapStage');
+    const getPinchDist = () => {
+      const pts = Array.from(mapState.pointers.values());
+      if (pts.length < 2) return 0;
+      const dx = pts[0].x - pts[1].x;
+      const dy = pts[0].y - pts[1].y;
+      return Math.hypot(dx, dy);
+    };
+    mapStage.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.map-controls') || e.target.closest('.map-attr') || e.target.closest('.map-layer-btn') || e.target.closest('.map-suggestions')) return;
+      hideMapSuggestions();
+      mapState.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      mapStage.setPointerCapture(e.pointerId);
+      if (mapState.pointers.size === 2) {
+        mapState.dragging = false;
+        mapState.pinchStartDist = getPinchDist();
+        mapState.pinchStartZ = mapState.z;
+        mapStage.classList.remove('dragging');
+      } else if (mapState.pointers.size === 1) {
+        mapState.dragging = true;
+        mapState.startX = e.clientX;
+        mapState.startY = e.clientY;
+        const w = latLngToWorld(mapState.lat, mapState.lng, mapState.z);
+        mapState.startWorldX = w.x;
+        mapState.startWorldY = w.y;
+        mapStage.classList.add('dragging');
+      }
+    });
+    mapStage.addEventListener('pointermove', (e) => {
+      if (!mapState.pointers.has(e.pointerId)) return;
+      mapState.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (mapState.pointers.size === 2 && mapState.pinchStartDist > 10) {
+        const dist = getPinchDist();
+        const deltaZ = Math.round(Math.log2(dist / mapState.pinchStartDist));
+        const maxZ = (MAP_LAYERS[mapState.layer] || MAP_LAYERS.street).maxZ;
+        const nextZ = Math.max(MAP_MIN_Z, Math.min(maxZ, mapState.pinchStartZ + deltaZ));
+        if (nextZ !== mapState.z) {
+          mapState.z = nextZ;
+          renderMapTiles();
+        }
+        return;
+      }
+      if (!mapState.dragging) return;
+      const dx = e.clientX - mapState.startX;
+      const dy = e.clientY - mapState.startY;
+      const ll = worldToLatLng(mapState.startWorldX - dx, mapState.startWorldY - dy, mapState.z);
+      mapState.lat = ll.lat;
+      mapState.lng = ll.lng;
+      renderMapTiles();
+    });
+    const endMapDrag = (e) => {
+      mapState.pointers.delete(e.pointerId);
+      if (mapState.pointers.size < 2) mapState.pinchStartDist = 0;
+      if (mapState.pointers.size === 0 && mapState.dragging) {
+        mapState.dragging = false;
+        mapStage.classList.remove('dragging');
+        scheduleMapGeocode();
+      }
+    };
+    mapStage.addEventListener('pointerup', endMapDrag);
+    mapStage.addEventListener('pointercancel', endMapDrag);
+    mapStage.addEventListener('dblclick', (e) => {
+      if (e.target.closest('.map-controls') || e.target.closest('.map-attr') || e.target.closest('.map-layer-btn')) return;
+      const maxZ = (MAP_LAYERS[mapState.layer] || MAP_LAYERS.street).maxZ;
+      if (mapState.z < maxZ) {
+        mapState.z++;
+        renderMapTiles();
+      }
+    });
+    mapStage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const maxZ = (MAP_LAYERS[mapState.layer] || MAP_LAYERS.street).maxZ;
+      const nextZ = e.deltaY < 0 ? Math.min(maxZ, mapState.z + 1) : Math.max(MAP_MIN_Z, mapState.z - 1);
+      if (nextZ !== mapState.z) {
+        mapState.z = nextZ;
+        renderMapTiles();
+      }
+    }, { passive: false });
+    window.addEventListener('resize', () => {
+      if ($('mapModal').classList.contains('open')) renderMapTiles();
+    });
+
+    // Live preview
+    $('amountInput').addEventListener('input', updateConversionPreview);
+    $('currencySelect').addEventListener('change', updateConversionPreview);
+    $('dateInput').addEventListener('change', () => { dateTimeTouched = true; });
+    $('timeInput').addEventListener('change', () => { dateTimeTouched = true; });
+
+    // Save entry
+    $('entryForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const amount = parseNum($('amountInput').value);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        showToast('Skriv in ett pris större än 0.');
+        $('amountInput').focus();
+        return;
+      }
+      const currency = $('currencySelect').value;
+      const rateUsed = (editingId && editingRateOverride && editingRateOverride.currency === currency)
+        ? editingRateOverride.rate
+        : getRate(currency);
+      const sek = Math.round(amount * rateUsed * 100) / 100;
+
+      const record = {
+        id: editingId || `p_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        ts: Date.now(),
+        dateStr: $('dateInput').value || todayIso(),
+        timeStr: $('timeInput').value || nowTime(),
+        amount,
+        currency,
+        rateUsed,
+        sek,
+        category: selectedCategory,
+        note: $('noteInput').value.trim(),
+        images: currentPhotos.slice(),
+        imageMeta: currentPhotoMeta.slice(),
+        imageDataUrl: currentPhotos[0] || null,
+        location: currentLocation ? { ...currentLocation } : null
+      };
+
+      try {
+        await dbPut(record);
+        purchases = await dbGetAll();
+        renderHeader();
+        renderList();
+        closeAllSheets();
+        showToast(editingId ? 'Ändring sparad!' : `Sparat: ${fmtSek(Math.round(sek))}`);
+      } catch (_) {
+        showToast('Kunde inte spara. Minnet kan vara fullt.');
+      }
+    });
+
+    // Delete entry
+    $('btnDeleteEntry').onclick = async () => {
+      if (!editingId) return;
+      if (!confirm('Vill du ta bort det här köpet?')) return;
+      await dbDelete(editingId);
+      purchases = await dbGetAll();
+      renderHeader();
+      renderList();
+      closeAllSheets();
+      showToast('Köp borttaget.');
+    };
+
+    // Rates sheet
+    $('defaultCurrencySelect').addEventListener('change', syncRateField);
+    $('btnFetchRates').onclick = fetchLiveRates;
+    $('btnSaveRate').onclick = () => {
+      const code = $('defaultCurrencySelect').value;
+      settings.defaultCurrency = code;
+      if (code !== 'SEK') {
+        const val = parseNum($('manualRateInput').value);
+        if (!Number.isFinite(val) || val <= 0) {
+          showToast('Skriv in en giltig kurs.');
+          return;
+        }
+        settings.rates[code].rate = val;
+      }
+      saveSettings();
+      renderCurrencySelects();
+      renderHeader();
+      updateConversionPreview();
+      closeAllSheets();
+      showToast(`Valuta sparad: ${code}`);
+    };
+    $('btnAddCustomCurrency').onclick = () => {
+      const code = $('customCodeInput').value.trim().toUpperCase().replace(/[^A-Z]/g, '');
+      if (code.length !== 3) {
+        showToast('Skriv en valutakod med 3 bokstäver, t.ex. MAD.');
+        return;
+      }
+      if (!settings.rates[code]) {
+        settings.rates[code] = { name: code, rate: 1 };
+      }
+      settings.defaultCurrency = code;
+      saveSettings();
+      $('customCodeInput').value = '';
+      renderCurrencySelects();
+      syncRateField();
+      showToast(`${code} tillagd! Tryck "Hämta dagens kurs" eller skriv in kurs.`);
+    };
+
+    // Settings sheet
+    $('btnSaveTripName').onclick = () => {
+      settings.tripName = $('tripNameInput').value.trim();
+      saveSettings();
+      renderHeader();
+      showToast(settings.tripName ? `Resans namn: ${settings.tripName}` : 'Resans namn rensat.');
+    };
+    $('btnSaveBudget').onclick = () => {
+      const raw = $('budgetInput').value.trim();
+      const val = raw ? parseNum(raw) : 0;
+      if (raw && (!Number.isFinite(val) || val < 0)) {
+        showToast('Skriv in en giltig budget i kronor.');
+        return;
+      }
+      settings.budgetSek = Math.round(val || 0);
+      saveSettings();
+      renderHeader();
+      showToast(settings.budgetSek > 0 ? 'Budget sparad!' : 'Budget borttagen.');
+    };
+
+    $('tripLayerToggle').onclick = () => {
+      tripMap.layer = tripMap.layer === 'street' ? 'satellite' : 'street';
+      renderTripMap();
+    };
+    $('tripZoomIn').onclick = () => {
+      if (tripMap.z < 18) { tripMap.z++; renderTripMap(); }
+    };
+    $('tripZoomOut').onclick = () => {
+      if (tripMap.z > 3) { tripMap.z--; renderTripMap(); }
+    };
+    $('tripFitAll').onclick = tripFitBounds;
+    const tripStage = $('tripMapStage');
+    tripStage.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.map-controls') || e.target.closest('.map-layer-btn') || e.target.closest('.trip-pin') || e.target.closest('.map-attr')) return;
+      tripMap.dragging = true;
+      tripMap.sx = e.clientX;
+      tripMap.sy = e.clientY;
+      const w = latLngToWorld(tripMap.lat, tripMap.lng, tripMap.z);
+      tripMap.wx = w.x;
+      tripMap.wy = w.y;
+      tripStage.classList.add('dragging');
+      tripStage.setPointerCapture(e.pointerId);
+    });
+    tripStage.addEventListener('pointermove', (e) => {
+      if (!tripMap.dragging) return;
+      const ll = worldToLatLng(tripMap.wx - (e.clientX - tripMap.sx), tripMap.wy - (e.clientY - tripMap.sy), tripMap.z);
+      tripMap.lat = ll.lat;
+      tripMap.lng = ll.lng;
+      renderTripMap();
+    });
+    const endTripDrag = () => {
+      tripMap.dragging = false;
+      tripStage.classList.remove('dragging');
+    };
+    tripStage.addEventListener('pointerup', endTripDrag);
+    tripStage.addEventListener('pointercancel', endTripDrag);
+    window.addEventListener('resize', () => {
+      if ($('tripMapModal').classList.contains('open')) renderTripMap();
+    });
+
+    $('btnExportDiary').onclick = exportDiaryHtml;
+    $('btnPrintPdf').onclick = printTrip;
+    $('btnExportJson').onclick = exportJson;
+    $('btnExportCsv').onclick = exportCsv;
+    $('btnImportJson').onclick = () => $('importInput').click();
+    $('importInput').onchange = (e) => {
+      importJson(e.target.files?.[0]);
+      e.target.value = '';
+    };
+
+    $('btnClearAll').onclick = async () => {
+      if (!confirm('Vill du rensa ALLA sparade köp och bilder?')) return;
+      if (!confirm('Helt säker? Det går inte att ångra om du inte gjort en backup.')) return;
+      await dbClear();
+      purchases = [];
+      renderHeader();
+      renderList();
+      closeAllSheets();
+      showToast('Allt rensat.');
+    };
+  }
+
+  // Init
+  async function init() {
+    renderCurrencySelects();
+    renderFilterChips();
+    initSpeech();
+    bindEvents();
+    try {
+      purchases = await dbGetAll();
+    } catch (_) {
+      purchases = [];
+      showToast('Kunde inte öppna lokal lagring.');
+    }
+    renderHeader();
+    renderList();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
