@@ -116,6 +116,8 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
+      text-decoration: none;
+      color: inherit;
       transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
     }
 
@@ -125,9 +127,19 @@
       border-color: rgba(255, 255, 255, 0.16);
     }
 
+    a.card:hover {
+      border-color: rgba(110, 231, 183, 0.45);
+    }
+
     .card.placeholder {
       border-style: dashed;
       background: rgba(22, 26, 35, 0.55);
+    }
+
+    .tag.live {
+      background: rgba(110, 231, 183, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(110, 231, 183, 0.25);
     }
 
     .card-icon {
@@ -207,12 +219,12 @@
     <main>
       <p class="section-title">Projekt</p>
       <section class="grid" aria-label="Projektlista">
-        <article class="card placeholder">
-          <div class="card-icon" aria-hidden="true">🧪</div>
-          <h2>Första projektet</h2>
-          <p>Plats reserverad för den första appen eller experimentet som landar här.</p>
-          <span class="tag">Kommer snart</span>
-        </article>
+        <a class="card" href="resekassa/">
+          <div class="card-icon" aria-hidden="true">🧳</div>
+          <h2>Resekassa</h2>
+          <p>Håll koll på resekassan med bild, beskrivning, GPS-nål och automatisk omräkning till SEK.</p>
+          <span class="tag live">Öppna ↗</span>
+        </a>
 
         <article class="card placeholder">
           <div class="card-icon" aria-hidden="true">🛠️</div>
