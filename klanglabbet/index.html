@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c0d10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Klanglabbet — Live Röst &amp; Musikstudio</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Persistent Top Transport Bar -->
+    <header class="topbar">
+      <div class="topbar-row">
+        <div class="brand">
+          <a href="../" class="back-link" aria-label="Tillbaka till jeppesprylar">←</a>
+          <div class="brand-text">
+            <span class="brand-name">KLANGLABBET</span>
+            <span class="brand-sub" id="statusLabel">STANDBY · HÖRLURAR REK.</span>
+          </div>
+        </div>
+
+        <div class="transport-actions">
+          <button id="muteBtn" class="icon-btn" type="button" title="Tysta monitor" aria-label="Tysta monitor">
+            <span class="btn-dot"></span>
+            <span class="btn-txt">MON</span>
+          </button>
+          <button id="recTakeBtn" class="icon-btn rec-btn" type="button" title="Spela in take" aria-label="Spela in take">
+            <span class="rec-dot"></span>
+            <span class="btn-txt" id="recTakeLabel">REC</span>
+          </button>
+          <button id="micBtn" class="mic-btn" type="button">
+            <span class="mic-led"></span>
+            <span id="micBtnLabel">MICK AV</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Global Musical Context Bar -->
+      <div class="context-bar">
+        <div class="ctx-group">
+          <label class="ctx-label" for="keySelect">TONART</label>
+          <select id="keySelect" class="ctx-select"></select>
+        </div>
+        <div class="ctx-group">
+          <label class="ctx-label" for="scaleSelect">SKALA</label>
+          <select id="scaleSelect" class="ctx-select"></select>
+        </div>
+        <div class="ctx-group bpm-group">
+          <label class="ctx-label" for="bpmRange">BPM <span id="bpmVal" class="mono">112</span></label>
+          <input id="bpmRange" type="range" min="60" max="170" value="112" class="mini-slider" />
+        </div>
+        <div class="ctx-meter" aria-label="Utnivå">
+          <div class="meter-track"><div id="masterMeterFill" class="meter-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- Live Recorded Take Bar (shown when a take is recorded) -->
+      <div id="takeBar" class="take-bar hidden">
+        <span class="take-tag">TAKE</span>
+        <audio id="takeAudio" controls></audio>
+        <a id="takeDownload" class="take-dl" download="klanglabbet-take.webm">Spara</a>
+        <button id="takeClose" class="take-close" type="button" aria-label="Stäng take">×</button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Workspace -->
+    <main class="workspace">
+      <!-- ==================== VIEW 1: LIVE STUDIO ==================== -->
+      <section id="view-studio" class="view active" aria-label="Live Studio">
+        <!-- Live Visualizer + Pitch Monitor -->
+        <div class="module viz-module">
+          <div class="pitch-readout">
+            <div class="pitch-box">
+              <span class="micro-label">IN</span>
+              <span id="noteIn" class="note-display mono">--</span>
+            </div>
+            <div class="pitch-arrow" id="pitchArrow">→</div>
+            <div class="pitch-box target">
+              <span class="micro-label">TUNE</span>
+              <span id="noteTarget" class="note-display mono">--</span>
+            </div>
+            <div class="pitch-hz">
+              <span id="freqReadout" class="mono">0 Hz</span>
+              <div class="cents-bar"><div id="centsNeedle" class="cents-needle"></div></div>
+            </div>
+          </div>
+          <canvas id="vizCanvas" class="viz-canvas"></canvas>
+        </div>
+
+        <!-- Quick Studio Presets -->
+        <div class="preset-strip" role="group" aria-label="Snabb-presets">
+          <button class="preset-chip active" data-preset="hardTune" type="button">Maxad Tune</button>
+          <button class="preset-chip" data-preset="studioRap" type="button">Studio Rap</button>
+          <button class="preset-chip" data-preset="cathedral" type="button">Katedral</button>
+          <button class="preset-chip" data-preset="lofi" type="button">Drömsk Lo-Fi</button>
+          <button class="preset-chip" data-preset="subChoir" type="button">Sub-Kör</button>
+          <button class="preset-chip" data-preset="rawStudio" type="button">Rå Studio</button>
+          <button class="preset-chip" data-preset="space" type="button">Rymd &amp; Eko</button>
+          <button class="preset-chip" data-preset="dry" type="button">Torr / Bypass</button>
+        </div>
+
+        <!-- Live X/Y Trix Pad -->
+        <div class="module xy-module">
+          <div class="module-head">
+            <span class="module-title">LIVE X/Y MORPH</span>
+            <div class="xy-assign">
+              <select id="xyAssignX" class="tiny-select" aria-label="X-axel parameter">
+                <option value="filter">X: Filter</option>
+                <option value="delayMix">X: Eko</option>
+                <option value="drive">X: Värme</option>
+              </select>
+              <select id="xyAssignY" class="tiny-select" aria-label="Y-axel parameter">
+                <option value="reverbMix">Y: Reverb</option>
+                <option value="shimmer">Y: Shimmer</option>
+                <option value="retune">Y: Retune</option>
+              </select>
+            </div>
+          </div>
+          <div id="xyPad" class="xy-pad" role="application" aria-label="Live X/Y kontrollplatta">
+            <div class="xy-grid"></div>
+            <span class="xy-axis-label xy-x" id="xyLabelX">FILTER</span>
+            <span class="xy-axis-label xy-y" id="xyLabelY">REVERB</span>
+            <div id="xyCursor" class="xy-cursor"></div>
+          </div>
+        </div>
+
+        <!-- FX Rack Modules -->
+        <div class="rack-grid">
+          <!-- AUTO-TUNE -->
+          <div class="module fx-module" data-fx="autotune">
+            <div class="module-head">
+              <span class="module-title">AUTO-TUNE</span>
+              <button id="toggleAutotune" class="power-btn on" type="button">PÅ</button>
+            </div>
+            <div class="scale-pills" id="scalePills" aria-label="Aktiva toner i skalan"></div>
+            <div class="control">
+              <div class="ctrl-top"><span>Retune-hastighet</span><span id="valRetune" class="mono">4 ms</span></div>
+              <input id="retuneSpeed" type="range" min="0" max="150" value="4" />
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Styrka (Correction)</span><span id="valTuneAmt" class="mono">100%</span></div>
+              <input id="tuneAmount" type="range" min="0" max="100" value="100" />
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Humanize</span><span id="valHumanize" class="mono">8%</span></div>
+              <input id="tuneHumanize" type="range" min="0" max="100" value="8" />
+            </div>
+          </div>
+
+          <!-- SHIMMER & HALL REVERB -->
+          <div class="module fx-module" data-fx="reverb">
+            <div class="module-head">
+              <span class="module-title">REVERB &amp; SHIMMER</span>
+              <button id="toggleReverb" class="power-btn on" type="button">PÅ</button>
+            </div>
+            <div class="seg-group" id="reverbTypeGroup" role="group" aria-label="Reverbtyp">
+              <button class="seg-btn" data-rv="room" type="button">Rum</button>
+              <button class="seg-btn active" data-rv="plate" type="button">Plate</button>
+              <button class="seg-btn" data-rv="cathedral" type="button">Katedral</button>
+              <button class="seg-btn" data-rv="space" type="button">Rymd</button>
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Mix</span><span id="valRevMix" class="mono">34%</span></div>
+              <input id="revMix" type="range" min="0" max="100" value="34" />
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Shimmer (+1 oktav)</span><span id="valShimmer" class="mono">22%</span></div>
+              <input id="revShimmer" type="range" min="0" max="100" value="22" />
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Dämpning (Mörk ↔ Ljus)</span><span id="valRevDamp" class="mono">5.2 kHz</span></div>
+              <input id="revDamp" type="range" min="800" max="14000" step="100" value="5200" />
+            </div>
+          </div>
+
+          <!-- STEREO TAPE DELAY -->
+          <div class="module fx-module" data-fx="delay">
+            <div class="module-head">
+              <span class="module-title">TAPE DELAY</span>
+              <button id="toggleDelay" class="power-btn on" type="button">PÅ</button>
+            </div>
+            <div class="seg-group" id="delayDivGroup" role="group" aria-label="Eko-synk">
+              <button class="seg-btn" data-div="1/4" type="button">1/4</button>
+              <button class="seg-btn" data-div="1/8" type="button">1/8</button>
+              <button class="seg-btn active" data-div="1/8D" type="button">1/8D</button>
+              <button class="seg-btn" data-div="1/16" type="button">1/16</button>
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Mix</span><span id="valDelayMix" class="mono">22%</span></div>
+              <input id="delayMix" type="range" min="0" max="100" value="22" />
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Feedback</span><span id="valDelayFb" class="mono">38%</span></div>
+              <input id="delayFeedback" type="range" min="0" max="82" value="38" />
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Bandton</span><span id="valDelayTone" class="mono">2.4 kHz</span></div>
+              <input id="delayTone" type="range" min="500" max="8000" step="100" value="2400" />
+            </div>
+          </div>
+
+          <!-- HARMONY / KÖR & SUB -->
+          <div class="module fx-module" data-fx="harmony">
+            <div class="module-head">
+              <span class="module-title">KÖR &amp; SUB</span>
+              <button id="toggleHarmony" class="power-btn on" type="button">PÅ</button>
+            </div>
+            <div class="control">
+              <div class="ctrl-top">
+                <span>Stämma (intervall)</span>
+                <select id="harmonyInterval" class="tiny-select">
+                  <option value="-12">-1 oktav</option>
+                  <option value="-5">Undre kvart</option>
+                  <option value="3">Liten ters</option>
+                  <option value="4">Stor ters</option>
+                  <option value="7">Kvint (+7)</option>
+                  <option value="12">+1 oktav</option>
+                </select>
+              </div>
+              <input id="harmonyMix" type="range" min="0" max="80" value="0" />
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Sub-oktav (mörk kropp)</span><span id="valSubMix" class="mono">12%</span></div>
+              <input id="subMix" type="range" min="0" max="80" value="12" />
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Stereo-dubbel / Bredd</span><span id="valWidth" class="mono">35%</span></div>
+              <input id="stereoWidth" type="range" min="0" max="100" value="35" />
+            </div>
+          </div>
+
+          <!-- TONE, SATURATION & FILTER -->
+          <div class="module fx-module" data-fx="tone">
+            <div class="module-head">
+              <span class="module-title">KLANG &amp; FILTER</span>
+              <span class="micro-label">ANALOG</span>
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Bandmättnad (Drive)</span><span id="valDrive" class="mono">18%</span></div>
+              <input id="toneDrive" type="range" min="0" max="100" value="18" />
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Low-Pass Filter</span><span id="valLP" class="mono">18.0 kHz</span></div>
+              <input id="filterLP" type="range" min="250" max="18000" step="50" value="18000" />
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Kassett-flutter</span><span id="valFlutter" class="mono">10%</span></div>
+              <input id="toneFlutter" type="range" min="0" max="100" value="10" />
+            </div>
+          </div>
+
+          <!-- INPUT / OUTPUT GAIN -->
+          <div class="module fx-module">
+            <div class="module-head">
+              <span class="module-title">NIVÅER</span>
+              <span class="micro-label">LIMITER PÅ</span>
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Mikrofon Gain</span><span id="valInGain" class="mono">100%</span></div>
+              <input id="inputGain" type="range" min="20" max="220" value="100" />
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Master Ut</span><span id="valOutGain" class="mono">85%</span></div>
+              <input id="masterGain" type="range" min="0" max="120" value="85" />
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Diskant / Luft</span><span id="valAir" class="mono">+2.5 dB</span></div>
+              <input id="toneAir" type="range" min="-6" max="10" step="0.5" value="2.5" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: LOOPER ==================== -->
+      <section id="view-looper" class="view" aria-label="4-spårs Live Looper">
+        <div class="module">
+          <div class="module-head">
+            <span class="module-title">LIVE LOOPER · 4 SPÅR</span>
+            <div class="looper-top-ctrl">
+              <select id="loopBarsSelect" class="tiny-select" aria-label="Loop-längd">
+                <option value="1">1 takt</option>
+                <option value="2" selected>2 takter</option>
+                <option value="4">4 takter</option>
+                <option value="8">8 takter</option>
+              </select>
+              <button id="metronomeBtn" class="seg-btn" type="button">Klick</button>
+              <button id="clearAllLoopsBtn" class="seg-btn danger" type="button">Rensa alla</button>
+            </div>
+          </div>
+          <p class="helper-txt">Spelar in din effektbehandlade röst (Auto-Tune, Reverb, Eko) i takt med BPM.</p>
+          <div class="looper-grid" id="looperGrid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 3: BEAT & PADS ==================== -->
+      <section id="view-jam" class="view" aria-label="Beat och Ackord-pads">
+        <!-- Drum Sequencer -->
+        <div class="module">
+          <div class="module-head">
+            <span class="module-title">TRUMMASKIN</span>
+            <div class="looper-top-ctrl">
+              <button id="drumPlayBtn" class="power-btn" type="button">SPELA</button>
+            </div>
+          </div>
+          <div class="preset-strip compact">
+            <button class="drum-preset-btn active" data-dp="four" type="button">House</button>
+            <button class="drum-preset-btn" data-dp="trap" type="button">Trap</button>
+            <button class="drum-preset-btn" data-dp="boombap" type="button">Boom Bap</button>
+            <button class="drum-preset-btn" data-dp="lofi" type="button">Lo-Fi</button>
+            <button class="drum-preset-btn" data-dp="clear" type="button">Tom</button>
+          </div>
+          <div id="drumGrid" class="drum-grid"></div>
+          <div class="control mt-10">
+            <div class="ctrl-top"><span>Beat-volym</span><span id="valDrumVol" class="mono">65%</span></div>
+            <input id="drumVol" type="range" min="0" max="100" value="65" />
+          </div>
+        </div>
+
+        <!-- Scale-locked Chord Pads -->
+        <div class="module">
+          <div class="module-head">
+            <span class="module-title">ACKORD-PADS</span>
+            <div class="seg-group" id="synthVoiceGroup">
+              <button class="seg-btn active" data-voice="pad" type="button">Pad</button>
+              <button class="seg-btn" data-voice="keys" type="button">Keys</button>
+              <button class="seg-btn" data-voice="sub" type="button">Sub</button>
+            </div>
+          </div>
+          <p class="helper-txt">Håll inne för att spela varma ackord låsta till vald tonart &amp; skala.</p>
+          <div id="chordPads" class="chord-pads"></div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 4: DRONE & TEST ==================== -->
+      <section id="view-tools" class="view" aria-label="Drön och Testverktyg">
+        <div class="module">
+          <div class="module-head">
+            <span class="module-title">GRUNDTONS-MATTA (DRONE)</span>
+            <button id="droneBtn" class="power-btn" type="button">AV</button>
+          </div>
+          <p class="helper-txt">Lägger en varm, kontinuerlig tonmatta i din valda tonart och skala — perfekt när du vill sjunga in Auto-Tune utan beat.</p>
+        </div>
+
+        <div class="module">
+          <div class="module-head">
+            <span class="module-title">TEST-SÅNGARE</span>
+            <button id="testToneBtn" class="power-btn" type="button">AV</button>
+          </div>
+          <p class="helper-txt">Skickar en lätt ostämd melodi rakt genom hela röstkedjan så att du kan testa Auto-Tune, Shimmer och Eko även utan mikrofon.</p>
+        </div>
+
+        <div class="module">
+          <div class="module-head">
+            <span class="module-title">TIPS FÖR LIVE-LJUD</span>
+          </div>
+          <ul class="tips-list">
+            <li>Använd <strong>hörlurar</strong> när mikrofonen är på för att slippa rundgång.</li>
+            <li>För maxad <em>hard-tune</em>-känsla: sätt <strong>Retune-hastighet på 0–5 ms</strong> och <strong>Styrka på 100%</strong>.</li>
+            <li>Testa att byta <strong>Reverb till Rymd</strong> och höj <strong>Shimmer</strong> medan du drar i X/Y-plattan.</li>
+            <li>På iPhone/iPad: se till att tysta-knappen (silent mode) inte blockerar ljudet.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Thumb Navigation (Mobile-First) -->
+    <nav class="bottom-nav" aria-label="Huvudnavigering">
+      <button class="nav-btn active" data-view="studio" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+        <span>Studio</span>
+      </button>
+      <button class="nav-btn" data-view="looper" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+        <span>Looper</span>
+      </button>
+      <button class="nav-btn" data-view="jam" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Beat &amp; Pads</span>
+      </button>
+      <button class="nav-btn" data-view="tools" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        <span>Drön &amp; Test</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="audio-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
