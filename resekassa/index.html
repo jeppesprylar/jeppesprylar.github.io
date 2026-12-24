@@ -356,11 +356,136 @@
 
   .day-header {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
+    gap: 10px;
     padding: 6px 4px 8px;
     position: sticky;
     top: 0;
+  }
+
+  .day-header-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .day-diary-btn {
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--navy);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    box-shadow: 0 1px 4px rgba(22, 34, 68, 0.05);
+  }
+
+  .day-diary-btn.has-entry {
+    background: #FFF9EB;
+    border-color: #F2D68A;
+    color: #7A5400;
+  }
+
+  .diary-card {
+    background: #FFFDF7;
+    border: 1px solid #EFE2BE;
+    border-left: 4px solid var(--amber);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 10px;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+
+  .diary-card:active {
+    transform: scale(0.99);
+  }
+
+  .diary-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .diary-card-label {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #9A6B00;
+  }
+
+  .diary-card-title {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+
+  .diary-card-text {
+    font-size: 14px;
+    line-height: 1.5;
+    color: #36415C;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .diary-photos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .diary-thumb {
+    aspect-ratio: 1 / 1;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #F4EFE1;
+  }
+
+  .diary-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .diary-textarea {
+    min-height: 140px;
+    resize: vertical;
+    line-height: 1.5;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    font-family: inherit;
+  }
+
+  .diary-quick-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 8px;
+  }
+
+  .diary-quick-btn {
+    border: 1px solid #EFE2BE;
+    background: #FFFDF7;
+    color: #7A5400;
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(22, 34, 68, 0.05);
   }
 
   .day-title {
@@ -2003,6 +2128,9 @@
       <button class="search-clear" id="searchClear" type="button" aria-label="Rensa sökning">✕</button>
     </div>
     <div class="chips" id="filterChips"></div>
+    <div class="diary-quick-row">
+      <button class="diary-quick-btn" id="btnNewDiary" type="button">📓 Skriv dagens dagbok</button>
+    </div>
   </section>
 
   <main class="list" id="purchaseList"></main>
@@ -2112,6 +2240,48 @@
     <div class="btn-stack">
       <button class="btn btn-primary" type="submit" id="btnSaveEntry">Spara köp</button>
       <button class="btn btn-danger hidden" type="button" id="btnDeleteEntry">🗑️ Ta bort köp</button>
+    </div>
+  </form>
+</section>
+
+<!-- Daily Diary Sheet -->
+<section class="sheet" id="diarySheet" aria-label="Dagens dagbok">
+  <div class="sheet-handle"></div>
+  <div class="sheet-head">
+    <h2 id="diarySheetTitle">Dagens dagbok</h2>
+    <button class="close-btn" type="button" data-close="diarySheet" aria-label="Stäng">✕</button>
+  </div>
+
+  <form id="diaryForm" novalidate>
+    <div class="field">
+      <label for="diaryDateInput">Datum</label>
+      <input class="input" id="diaryDateInput" type="date">
+    </div>
+
+    <div class="field">
+      <label for="diaryTitleInput">Rubrik (valfritt)</label>
+      <input class="input" id="diaryTitleInput" type="text" placeholder="T.ex. Solnedgång vid havet" maxlength="100" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <label for="diaryTextInput">Dagboksinlägg</label>
+      <textarea class="input diary-textarea" id="diaryTextInput" placeholder="Vad hände idag? Bästa minnet, en kul händelse, stämningen…"></textarea>
+    </div>
+
+    <div class="photo-box">
+      <div class="photo-grid" id="diaryPhotoGrid"></div>
+      <div class="photo-actions">
+        <button class="photo-btn primary" type="button" id="btnDiaryTakePhoto">📷 Ta foto</button>
+        <button class="photo-btn" type="button" id="btnDiaryPickPhoto">🖼️ Välj bilder</button>
+      </div>
+      <div class="photo-status" id="diaryPhotoStatus">Lägg till valfria bilder från dagen — sparas bara i mobilen.</div>
+      <input class="sr-only" type="file" id="diaryCameraInput" accept="image/*" capture="environment">
+      <input class="sr-only" type="file" id="diaryGalleryInput" accept="image/*" multiple>
+    </div>
+
+    <div class="btn-stack">
+      <button class="btn btn-primary" type="submit" id="btnSaveDiary">Spara dagbok</button>
+      <button class="btn btn-danger hidden" type="button" id="btnDeleteDiary">🗑️ Ta bort inlägg</button>
     </div>
   </form>
 </section>
@@ -2273,7 +2443,8 @@
   const SETTINGS_KEY = 'resekassa-v1-settings';
   const DB_NAME = 'resekassa-privat-v1';
   const DB_STORE = 'purchases';
-  const DB_VERSION = 1;
+  const DB_DAYS_STORE = 'days';
+  const DB_VERSION = 2;
 
   const CATEGORIES = [
     { id: 'kaffe',     label: 'Kaffe',      icon: '☕' },
@@ -2303,6 +2474,9 @@
 
   let settings = loadSettings();
   let purchases = [];
+  let dayEntries = [];
+  let currentDiaryPhotos = [];
+  let editingDiaryDate = null;
   let activeFilter = 'alla';
   let searchQuery = '';
   let editingId = null;
@@ -2436,6 +2610,9 @@
         if (!db.objectStoreNames.contains(DB_STORE)) {
           db.createObjectStore(DB_STORE, { keyPath: 'id' });
         }
+        if (!db.objectStoreNames.contains(DB_DAYS_STORE)) {
+          db.createObjectStore(DB_DAYS_STORE, { keyPath: 'dateStr' });
+        }
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -2476,11 +2653,51 @@
   async function dbClear() {
     const db = await openDb();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(DB_STORE, 'readwrite');
+      const tx = db.transaction([DB_STORE, DB_DAYS_STORE], 'readwrite');
       tx.objectStore(DB_STORE).clear();
+      tx.objectStore(DB_DAYS_STORE).clear();
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
+  }
+
+  async function dbGetAllDays() {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_DAYS_STORE, 'readonly');
+      const req = tx.objectStore(DB_DAYS_STORE).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function dbPutDay(record) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_DAYS_STORE, 'readwrite');
+      tx.objectStore(DB_DAYS_STORE).put(record);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function dbDeleteDay(dateStr) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_DAYS_STORE, 'readwrite');
+      tx.objectStore(DB_DAYS_STORE).delete(dateStr);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  function getDayEntry(dateStr) {
+    return dayEntries.find((d) => d.dateStr === dateStr) || null;
+  }
+
+  function hasDayContent(entry) {
+    if (!entry) return false;
+    return Boolean((entry.title || '').trim() || (entry.text || '').trim() || (Array.isArray(entry.images) && entry.images.length));
   }
 
   // Pure-JS JPEG EXIF reader (DateTimeOriginal & GPS) — runs before canvas compression strips metadata
@@ -2773,21 +2990,45 @@
         return (b.ts || 0) - (a.ts || 0);
       });
 
-    if (purchases.length === 0) {
+    if (purchases.length === 0 && dayEntries.length === 0) {
       $('controlsBar').classList.add('hidden');
       list.innerHTML = `
         <div class="empty">
           <div class="empty-icon">☕</div>
-          <h2>Inga köp ännu</h2>
-          <p>Tryck på <strong>+ Nytt köp</strong> för att ta en bild, skriva vad det kostade och räkna om till svenska kronor.</p>
+          <h2>Inga köp eller dagboksinlägg ännu</h2>
+          <p>Tryck på <strong>+ Nytt köp</strong> för att spara ett inköp, eller börja med dagens dagboksinlägg.</p>
+          <div style="margin-top:14px;">
+            <button class="diary-quick-btn" type="button" id="btnEmptyDiary">📓 Skriv dagens dagbok</button>
+          </div>
         </div>
       `;
+      const emptyBtn = $('btnEmptyDiary');
+      if (emptyBtn) emptyBtn.onclick = () => openDiarySheet(todayIso());
       return;
     }
 
     $('controlsBar').classList.remove('hidden');
 
-    if (filtered.length === 0) {
+    // Group purchases + matching diary entries by day
+    const groups = new Map();
+    for (const item of filtered) {
+      const key = item.dateStr || todayIso();
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
+    }
+
+    if (activeFilter === 'alla') {
+      for (const entry of dayEntries) {
+        if (!hasDayContent(entry)) continue;
+        if (q) {
+          const hay = `${entry.title || ''} ${entry.text || ''} dagbok`.toLowerCase();
+          if (!hay.includes(q)) continue;
+        }
+        if (!groups.has(entry.dateStr)) groups.set(entry.dateStr, []);
+      }
+    }
+
+    if (groups.size === 0) {
       list.innerHTML = `
         <div class="empty">
           <div class="empty-icon">🔎</div>
@@ -2798,16 +3039,12 @@
       return;
     }
 
-    // Group by day
-    const groups = new Map();
-    for (const item of filtered) {
-      const key = item.dateStr || todayIso();
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(item);
-    }
+    const sortedDays = Array.from(groups.keys()).sort((a, b) => b.localeCompare(a));
 
     list.innerHTML = '';
-    for (const [dateStr, items] of groups.entries()) {
+    for (const dateStr of sortedDays) {
+      const items = groups.get(dateStr) || [];
+      const diary = getDayEntry(dateStr);
       const dayTotal = items.reduce((s, x) => s + (Number(x.sek) || 0), 0);
       const group = document.createElement('section');
       group.className = 'day-group';
@@ -2815,10 +3052,50 @@
       const header = document.createElement('div');
       header.className = 'day-header';
       header.innerHTML = `
-        <span class="day-title">${escapeHtml(formatDayHeading(dateStr))}</span>
-        <span class="day-total">${fmtSek(Math.round(dayTotal))}</span>
+        <div class="day-header-left">
+          <span class="day-title">${escapeHtml(formatDayHeading(dateStr))}</span>
+          <button class="day-diary-btn ${hasDayContent(diary) ? 'has-entry' : ''}" type="button" data-diary="${escapeHtml(dateStr)}">
+            ${hasDayContent(diary) ? '✏️ Dagbok' : '📓 + Dagbok'}
+          </button>
+        </div>
+        <span class="day-total">${items.length ? fmtSek(Math.round(dayTotal)) : ''}</span>
       `;
+      const diaryBtn = header.querySelector('[data-diary]');
+      if (diaryBtn) diaryBtn.addEventListener('click', () => openDiarySheet(dateStr));
       group.appendChild(header);
+
+      if (hasDayContent(diary)) {
+        const dCard = document.createElement('article');
+        dCard.className = 'diary-card';
+        const dImgs = Array.isArray(diary.images) ? diary.images.filter(Boolean) : [];
+        dCard.innerHTML = `
+          <div class="diary-card-head">
+            <span class="diary-card-label">📓 Dagens dagbok</span>
+          </div>
+          ${diary.title ? `<div class="diary-card-title">${escapeHtml(diary.title)}</div>` : ''}
+          ${diary.text ? `<div class="diary-card-text">${escapeHtml(diary.text)}</div>` : ''}
+        `;
+        if (dImgs.length) {
+          const pRow = document.createElement('div');
+          pRow.className = 'diary-photos';
+          dImgs.forEach((src, idx) => {
+            const tile = document.createElement('div');
+            tile.className = 'diary-thumb';
+            const img = document.createElement('img');
+            img.src = src;
+            img.alt = diary.title || `Dagboksbild ${idx + 1}`;
+            tile.appendChild(img);
+            tile.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openDiaryLightbox(diary, idx);
+            });
+            pRow.appendChild(tile);
+          });
+          dCard.appendChild(pRow);
+        }
+        dCard.addEventListener('click', () => openDiarySheet(dateStr));
+        group.appendChild(dCard);
+      }
 
       for (const item of items) {
         const cat = catOf(item.category);
@@ -2923,6 +3200,18 @@
     img.style.transition = 'none';
     img.style.transform = 'translateX(0)';
     img.src = slide.src;
+    if (slide.isDiary) {
+      $('lightboxCaption').textContent = item.note || 'Dagbok';
+      const subParts = [];
+      if (slide.imgTotal > 1) subParts.push(`Bild ${slide.imgIdx + 1} av ${slide.imgTotal}`);
+      if (item.timeStr) subParts.push(item.timeStr);
+      $('lightboxSub').textContent = subParts.join(' · ');
+      $('lightboxCount').textContent = `${lbIndex + 1} / ${lbSlides.length}`;
+      const hasMany = lbSlides.length > 1;
+      $('lightboxPrev').classList.toggle('hidden', !hasMany);
+      $('lightboxNext').classList.toggle('hidden', !hasMany);
+      return;
+    }
     const cat = catOf(item.category);
     $('lightboxCaption').textContent = `${item.note || cat.label} — ${fmtSek(Math.round(item.sek))}`;
     const subParts = [];
@@ -2976,6 +3265,99 @@
     lbIndex = found >= 0 ? found : Math.max(0, fallback);
     renderLightboxSlide();
     $('lightbox').classList.add('open');
+  }
+
+  function openDiaryLightbox(entry, startIdx = 0) {
+    const imgs = Array.isArray(entry.images) ? entry.images.filter(Boolean) : [];
+    if (!imgs.length) return;
+    lbSlides = imgs.map((src, imgIdx) => ({
+      item: {
+        id: `diary_${entry.dateStr}`,
+        category: 'upplevelse',
+        note: entry.title || 'Dagbok',
+        sek: 0,
+        currency: 'SEK',
+        amount: 0,
+        dateStr: entry.dateStr,
+        timeStr: formatDayHeading(entry.dateStr)
+      },
+      src,
+      imgIdx,
+      imgTotal: imgs.length,
+      isDiary: true
+    }));
+    lbIndex = Math.max(0, Math.min(startIdx, imgs.length - 1));
+    renderLightboxSlide();
+    $('lightboxCaption').textContent = entry.title || `Dagbok — ${formatDayHeading(entry.dateStr)}`;
+    $('lightbox').classList.add('open');
+  }
+
+  function setDiaryPhotos(list, infoText) {
+    currentDiaryPhotos = Array.isArray(list) ? list.filter((s) => typeof s === 'string' && s.length > 0) : [];
+    const grid = $('diaryPhotoGrid');
+    grid.innerHTML = '';
+    if (currentDiaryPhotos.length) {
+      currentDiaryPhotos.forEach((src, idx) => {
+        const tile = document.createElement('div');
+        tile.className = 'photo-tile';
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = `Dagboksbild ${idx + 1}`;
+        tile.appendChild(img);
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'photo-remove';
+        rm.setAttribute('aria-label', `Ta bort bild ${idx + 1}`);
+        rm.textContent = '✕';
+        rm.onclick = () => {
+          currentDiaryPhotos.splice(idx, 1);
+          setDiaryPhotos(currentDiaryPhotos);
+        };
+        tile.appendChild(rm);
+        grid.appendChild(tile);
+      });
+      grid.classList.add('show');
+      const totalKb = Math.round(currentDiaryPhotos.reduce((sum, s) => sum + s.length * 0.75 / 1024, 0));
+      const label = currentDiaryPhotos.length === 1 ? '1 bild' : `${currentDiaryPhotos.length} bilder`;
+      $('diaryPhotoStatus').textContent = infoText || `${label} (~${totalKb} KB) — sparas bara i mobilen.`;
+    } else {
+      grid.classList.remove('show');
+      $('diaryPhotoStatus').textContent = 'Lägg till valfria bilder från dagen — sparas bara i mobilen.';
+    }
+  }
+
+  function openDiarySheet(dateStr) {
+    const targetDate = dateStr || todayIso();
+    const existing = getDayEntry(targetDate);
+    editingDiaryDate = existing ? existing.dateStr : null;
+    $('diaryDateInput').value = targetDate;
+    $('diaryTitleInput').value = existing ? (existing.title || '') : '';
+    $('diaryTextInput').value = existing ? (existing.text || '') : '';
+    $('diarySheetTitle').textContent = `Dagbok · ${formatDayHeading(targetDate)}`;
+    setDiaryPhotos(existing && Array.isArray(existing.images) ? [...existing.images] : []);
+    $('btnDeleteDiary').classList.toggle('hidden', !existing);
+    openSheet('diarySheet');
+  }
+
+  async function handleDiaryFiles(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f && f.type.startsWith('image/'));
+    if (!files.length) return;
+    $('diaryPhotoStatus').textContent = 'Komprimerar bilder…';
+    let added = 0;
+    let failed = 0;
+    for (const file of files) {
+      try {
+        const res = await compressImage(file, 960, 0.78);
+        currentDiaryPhotos.push(res.dataUrl);
+        added++;
+      } catch (_) {
+        failed++;
+      }
+    }
+    setDiaryPhotos(currentDiaryPhotos);
+    if (failed) {
+      showToast(added ? `${added} bild(er) lades till, ${failed} kunde inte läsas.` : 'Kunde inte läsa bilden.');
+    }
   }
 
   // Entry form
@@ -3282,10 +3664,11 @@
   function exportJson() {
     const payload = {
       app: 'Resekassa',
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       settings,
-      purchases
+      purchases,
+      dayEntries
     };
     const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
     downloadBlob(blob, `resekassa-backup-${todayIso()}.json`);
@@ -3686,7 +4069,8 @@
     const html = window.ResekassaDagbok.buildDiaryHtml({
       title,
       purchases,
-      categories: CATEGORIES
+      categories: CATEGORIES,
+      dayEntries
     });
     const slug = title.toLowerCase().replace(/[^a-zåäö0-9]+/g, '-').replace(/^-|-$/g, '') || 'resa';
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
@@ -3987,7 +4371,14 @@
         };
         saveSettings();
       }
+      if (Array.isArray(data.dayEntries)) {
+        for (const d of data.dayEntries) {
+          if (!d || !d.dateStr) continue;
+          await dbPutDay(d);
+        }
+      }
       purchases = await dbGetAll();
+      dayEntries = await dbGetAllDays();
       renderCurrencySelects();
       renderHeader();
       renderList();
@@ -4432,14 +4823,73 @@
     };
 
     $('btnClearAll').onclick = async () => {
-      if (!confirm('Vill du rensa ALLA sparade köp och bilder?')) return;
+      if (!confirm('Vill du rensa ALLA sparade köp, dagboksinlägg och bilder?')) return;
       if (!confirm('Helt säker? Det går inte att ångra om du inte gjort en backup.')) return;
       await dbClear();
       purchases = [];
+      dayEntries = [];
       renderHeader();
       renderList();
       closeAllSheets();
       showToast('Allt rensat.');
+    };
+
+    if ($('btnNewDiary')) $('btnNewDiary').onclick = () => openDiarySheet(todayIso());
+    $('diaryDateInput').onchange = () => {
+      const picked = $('diaryDateInput').value || todayIso();
+      const existing = getDayEntry(picked);
+      editingDiaryDate = existing ? existing.dateStr : null;
+      $('diarySheetTitle').textContent = `Dagbok · ${formatDayHeading(picked)}`;
+      $('diaryTitleInput').value = existing ? (existing.title || '') : '';
+      $('diaryTextInput').value = existing ? (existing.text || '') : '';
+      setDiaryPhotos(existing && Array.isArray(existing.images) ? [...existing.images] : []);
+      $('btnDeleteDiary').classList.toggle('hidden', !existing);
+    };
+    $('btnDiaryTakePhoto').onclick = () => $('diaryCameraInput').click();
+    $('btnDiaryPickPhoto').onclick = () => $('diaryGalleryInput').click();
+    $('diaryCameraInput').onchange = (e) => {
+      handleDiaryFiles(e.target.files);
+      e.target.value = '';
+    };
+    $('diaryGalleryInput').onchange = (e) => {
+      handleDiaryFiles(e.target.files);
+      e.target.value = '';
+    };
+    $('diaryForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const dateStr = $('diaryDateInput').value || todayIso();
+      const title = $('diaryTitleInput').value.trim();
+      const text = $('diaryTextInput').value.trim();
+      const images = [...currentDiaryPhotos];
+      if (!title && !text && !images.length) {
+        showToast('Skriv något eller lägg till en bild först.');
+        return;
+      }
+      const record = {
+        dateStr,
+        title,
+        text,
+        images,
+        updatedAt: Date.now()
+      };
+      await dbPutDay(record);
+      if (editingDiaryDate && editingDiaryDate !== dateStr) {
+        await dbDeleteDay(editingDiaryDate);
+      }
+      dayEntries = await dbGetAllDays();
+      closeAllSheets();
+      renderList();
+      showToast('Dagbok sparad!');
+    };
+    $('btnDeleteDiary').onclick = async () => {
+      const dateStr = editingDiaryDate || $('diaryDateInput').value;
+      if (!dateStr) return;
+      if (!confirm('Ta bort dagens dagboksinlägg?')) return;
+      await dbDeleteDay(dateStr);
+      dayEntries = await dbGetAllDays();
+      closeAllSheets();
+      renderList();
+      showToast('Dagboksinlägg borttaget.');
     };
   }
 
@@ -4451,8 +4901,10 @@
     bindEvents();
     try {
       purchases = await dbGetAll();
+      dayEntries = await dbGetAllDays();
     } catch (_) {
       purchases = [];
+      dayEntries = [];
       showToast('Kunde inte öppna lokal lagring.');
     }
     renderHeader();

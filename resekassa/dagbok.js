@@ -197,7 +197,7 @@
     return head + tail;
   }
 
-  function buildDiaryHtml({ title, purchases, categories }) {
+  function buildDiaryHtml({ title, purchases, categories, dayEntries }) {
     const tripTitle = (title || 'Min resa').trim() || 'Min resa';
     const sorted = [...(purchases || [])].sort((a, b) => {
       const ka = `${a.dateStr || ''}T${a.timeStr || '00:00'}`;
@@ -241,6 +241,14 @@
       }
     }
 
+    const dayEntryMap = new Map();
+    for (const d of (dayEntries || [])) {
+      if (!d || !d.dateStr) continue;
+      if ((d.title || '').trim() || (d.text || '').trim() || (Array.isArray(d.images) && d.images.length)) {
+        dayEntryMap.set(d.dateStr, d);
+      }
+    }
+
     const daysGrouped = [];
     const seenDays = new Map();
     for (const p of sorted) {
@@ -252,6 +260,14 @@
       }
       seenDays.get(d).items.push(p);
     }
+    for (const d of dayEntryMap.keys()) {
+      if (!seenDays.has(d)) {
+        const entry = { dateStr: d, items: [] };
+        seenDays.set(d, entry);
+        daysGrouped.push(entry);
+      }
+    }
+    daysGrouped.sort((a, b) => (a.dateStr || '').localeCompare(b.dateStr || ''));
 
     const photoCounter = { next: 0 };
     const firstPhotoRef = { pidx: -1 };
@@ -319,6 +335,25 @@
         `;
       }).join('');
 
+      const dayDiary = dayEntryMap.get(g.dateStr) || null;
+      const diaryImgs = dayDiary && Array.isArray(dayDiary.images) ? dayDiary.images.filter(Boolean) : [];
+      if (diaryImgs.length && firstPhotoRef.pidx === -1) {
+        firstPhotoRef.pidx = photoCounter.next;
+      }
+      const diaryPhotosHtml = diaryImgs.length
+        ? renderPhotoMosaic(diaryImgs, (dayDiary.title || `Dagbok ${datePretty}`), fmtDateShort(g.dateStr), photoCounter, null, g.dateStr)
+        : '';
+      const diaryBlockHtml = dayDiary
+        ? `
+          <article class="day-diary">
+            <div class="day-diary-eyebrow">📓 Dagens dagbok</div>
+            ${dayDiary.title ? `<h3 class="day-diary-title">${esc(dayDiary.title)}</h3>` : ''}
+            ${dayDiary.text ? `<p class="day-diary-text">${esc(dayDiary.text)}</p>` : ''}
+            ${diaryPhotosHtml}
+          </article>
+        `
+        : '';
+
       return `
         <section class="chapter" id="dag-${i + 1}">
           <header class="chapter-head">
@@ -332,6 +367,7 @@
               </div>
             </div>
           </header>
+          ${diaryBlockHtml}
           <div class="moments-grid">${cardsHtml}</div>
         </section>
       `;
@@ -897,6 +933,38 @@
   .chapter-head h2::first-letter { text-transform: uppercase; }
   .chapter-meta { font-size: 13.5px; color: var(--muted); }
   .chapter-spend { color: var(--muted); opacity: 0.8; }
+
+  .day-diary {
+    background: #FFFDF7;
+    border: 1px solid #EFE2BE;
+    border-left: 4px solid #E5A900;
+    border-radius: 20px;
+    padding: 20px 22px;
+    margin-bottom: 22px;
+    break-inside: avoid;
+  }
+  .day-diary-eyebrow {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #9A6B00;
+    margin-bottom: 6px;
+  }
+  .day-diary-title {
+    font-family: var(--font-display, Georgia, serif);
+    font-size: 22px;
+    margin: 0 0 8px;
+    color: var(--ink);
+  }
+  .day-diary-text {
+    font-size: 15.5px;
+    line-height: 1.65;
+    color: #36415C;
+    white-space: pre-wrap;
+    margin: 0 0 14px;
+  }
+  .day-diary-text:last-child { margin-bottom: 0; }
 
   .moments-grid {
     display: grid;
