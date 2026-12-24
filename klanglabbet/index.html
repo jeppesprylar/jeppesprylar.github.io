@@ -334,6 +334,61 @@
         </div>
       </section>
 
+      <!-- ==================== VIEW 3.5: SAMPLE-PAD STUDIO ==================== -->
+      <section id="view-sampler" class="view" aria-label="Sample-pad Studio">
+        <div class="module">
+          <div class="module-head">
+            <span class="module-title">SAMPLE-PAD STUDIO · 12 PADS</span>
+            <button id="samplerRecToggle" class="power-btn rec-arm" type="button">● SPELA IN</button>
+          </div>
+          <p class="helper-txt">Tryck <strong>SPELA IN</strong> och sedan en pad för att spela in ett kort ljud (max 6 sek). Annars spelar du direkt!</p>
+          <div id="samplerGrid" class="sampler-grid"></div>
+        </div>
+
+        <div class="module" id="samplerEditor">
+          <div class="module-head">
+            <span class="module-title">PAD <span id="selPadNum">1</span> · REDIGERA</span>
+            <div class="looper-top-ctrl">
+              <button id="padModeBtn" class="seg-btn" type="button">One-shot</button>
+              <button id="padReverseBtn" class="seg-btn" type="button">Reverse</button>
+              <button id="padClearBtn" class="seg-btn danger" type="button">Rensa</button>
+            </div>
+          </div>
+
+          <div class="sampler-name-row">
+            <input id="padNameInput" type="text" maxlength="14" class="pad-name-input" placeholder="Namn på ljud..." />
+            <span id="padDurReadout" class="mono micro-label">TOM</span>
+          </div>
+
+          <div class="control">
+            <div class="ctrl-top"><span>Pitch</span><span id="valPadPitch" class="mono">0 st</span></div>
+            <input id="padPitch" type="range" min="-12" max="12" step="1" value="0" />
+          </div>
+          <div class="control">
+            <div class="ctrl-top"><span>Filter (Low-Pass)</span><span id="valPadFilter" class="mono">18.0 kHz</span></div>
+            <input id="padFilter" type="range" min="250" max="18000" step="50" value="18000" />
+          </div>
+          <div class="control">
+            <div class="ctrl-top"><span>Delay-send (Eko)</span><span id="valPadDelay" class="mono">0%</span></div>
+            <input id="padDelay" type="range" min="0" max="100" value="0" />
+          </div>
+          <div class="control">
+            <div class="ctrl-top"><span>Reverb-send</span><span id="valPadRev" class="mono">15%</span></div>
+            <input id="padRev" type="range" min="0" max="100" value="15" />
+          </div>
+          <div class="trim-row">
+            <div class="control">
+              <div class="ctrl-top"><span>Start</span><span id="valPadStart" class="mono">0%</span></div>
+              <input id="padStart" type="range" min="0" max="90" value="0" />
+            </div>
+            <div class="control">
+              <div class="ctrl-top"><span>Slut</span><span id="valPadEnd" class="mono">100%</span></div>
+              <input id="padEnd" type="range" min="10" max="100" value="100" />
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- ==================== VIEW 4: DRONE & TEST ==================== -->
       <section id="view-tools" class="view" aria-label="Drön och Testverktyg">
         <div class="module">
@@ -380,6 +435,10 @@
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
         <span>Beat &amp; Pads</span>
       </button>
+      <button class="nav-btn" data-view="sampler" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="7.5" cy="9.5" r="1.3"/><circle cx="12" cy="9.5" r="1.3"/><circle cx="16.5" cy="9.5" r="1.3"/><circle cx="7.5" cy="14.5" r="1.3"/><circle cx="12" cy="14.5" r="1.3"/><circle cx="16.5" cy="14.5" r="1.3"/></svg>
+        <span>Sampler</span>
+      </button>
       <button class="nav-btn" data-view="tools" type="button">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
         <span>Drön &amp; Test</span>
@@ -389,5 +448,6 @@
 
   <script src="audio-engine.js"></script>
   <script src="app.js"></script>
+  <script src="sampler.js"></script>
 </body>
 </html>

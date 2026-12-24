@@ -818,6 +818,9 @@
     requestAnimationFrame(drawLoop);
   }
 
+  // Expose engine for Sampler module
+  window.klangEngine = engine;
+
   // --- BOOT ---
   initSelectors();
   initTransport();
