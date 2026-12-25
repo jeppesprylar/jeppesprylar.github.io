@@ -803,9 +803,12 @@ class LooperProcessor extends AudioWorkletProcessor {
 }
 
 class TapProcessor extends AudioWorkletProcessor {
-  constructor() { super(); this.on = false; this.port.onmessage = (e) => { this.on = e.data; }; }
+  constructor(o) { super(); this.on = false; this.stereo = !!(o && o.processorOptions && o.processorOptions.stereo); this.port.onmessage = (e) => { this.on = e.data; }; }
   process(inputs) {
-    if (this.on && inputs[0][0]) { const c = inputs[0][0].slice(); this.port.postMessage(c, [c.buffer]); }
+    if (this.on && this.stereo) {
+      const a = inputs[0][0] ? inputs[0][0].slice() : new Float32Array(128), b = inputs[0][1] ? inputs[0][1].slice() : a.slice();
+      this.port.postMessage([a, b], [a.buffer, b.buffer]);
+    } else if (this.on && inputs[0][0]) { const c = inputs[0][0].slice(); this.port.postMessage(c, [c.buffer]); }
     return true;
   }
 }

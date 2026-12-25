@@ -45,6 +45,7 @@ const ui = { tab: 'voice', sound: null, dirty: false, sel: 0, own: [], fresh: tr
 try { Object.assign(ui, JSON.parse(localStorage.getItem(STORE)) || {}); } catch { /* privat läge */ }
 if (!Array.isArray(ui.own)) ui.own = [];
 ui.sel = clamp(ui.sel | 0, 0, 11);
+ui.clip = clamp(ui.clip | 0, 0, 7);
 let saveT = 0;
 const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify({ ...ui, fresh: false })); } catch { /* fullt */ } }, 200); };
 
@@ -166,11 +167,11 @@ function sure(btn, label, ask, fn) {
 
 /* Mick */
 const MIC = { off: 'MICK', live: 'HÖRLURAR', silent: 'UTAN LURAR', demo: 'DEMORÖST' };
-async function startMic(kind) {
+async function startMic(kind, quiet) {
   micChosen = kind;
   const ok = await attempt(() => (kind === 'demo' ? E.demoOn() : E.micOn(kind === 'live')));
   if (!ok) micChosen = null;
-  else if (kind === 'silent' && !S.recording) say('Du hörs inte i högtalaren. Tryck REC, sjung, tryck REC igen och lyssna.', null, 7000);
+  else if (kind === 'silent' && !quiet && !S.recording && ui.tab !== 'song') say('Du hörs inte i högtalaren. Spela in på en knapp och lyssna efteråt.', ['SÅNG', () => setTab('song')], 9000);
   queue();
 }
 let micHold = 0, micLong = false;
@@ -182,14 +183,14 @@ $('mic').onclick = async () => {
 };
 function micSheet() {
   sheet('Hur lyssnar du?', (close) => {
-    const opt = (kind, a, b, cls = '') => h('button', { class: 'key opt ' + cls, type: 'button', 'aria-pressed': S.mic === kind ? 'true' : null, onclick: () => { close(); startMic(kind); } }, a, h('small', {}, b));
+    const opt = (kind, a, b, cls = '') => h('button', { class: 'key opt ' + cls, type: 'button', 'aria-pressed': S.mic === kind ? 'true' : null, onclick: async () => { const i = clipWait; close(); await startMic(kind, i !== null); if (i !== null && S.mic !== 'off') tapClip(i); } }, a, h('small', {}, b));
     return [
       opt('live', 'Hörlurar i', 'Hör rösten direkt', S.mic === 'off' ? 'sig' : ''),
       opt('silent', 'Utan hörlurar', 'Du hör dig när du spelar upp'),
       opt('demo', 'Testa med demoröst', 'Ingen mick behövs'),
       h('p', {}, 'Utan hörlurar kan högtalaren tjuta (rundgång). Hörlurar med sladd är bäst, bluetooth gör att rösten kommer sent.'),
     ];
-  });
+  }, () => { clipWait = null; });
 }
 
 /* Tonart */
@@ -337,6 +338,41 @@ $('chordfx').append(...chordTiles.map((t) => t.el));
 const chords = Array.from({ length: 6 }, (_, i) => { const el = h('button', { class: 'chord', type: 'button' }); holdKey(el, () => E.chordOn(i), () => E.chordOff(i)); return el; });
 $('chords').append(...chords);
 
+/* ---------- Sång: åtta knappar som spelar in och spelar upp ---------- */
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+let clipWait = null;                                        // knappen som väntar på att micken väljs
+const recClip = () => S.clips.findIndex((c) => c.state === 'rec');
+async function tapClip(i) {
+  ui.clip = i; persist();
+  if (S.clips[i].state === 'empty' && S.mic === 'off') {
+    if (!micChosen) { clipWait = i; micSheet(); return; }
+    await startMic(micChosen, true);
+    if (S.mic === 'off') return;
+  }
+  await attempt(() => E.clipTap(i)); queue();
+}
+const clips = S.clips.map((_, i) => {
+  const face = (c) => { const em = h('em'); return { em, el: h('span', { class: 'in ' + c, 'aria-hidden': 'true' }, h('b', {}, String(i + 1)), em) }; };
+  const a = face('base'), b = face('inv');
+  const el = h('button', { class: 'track', type: 'button' }, a.el, b.el, h('span', { class: 'vol' }, h('i')), h('span', { class: 'wipe' }));
+  const has = () => ['ready', 'play'].includes(S.clips[i].state);
+  let v0 = 1;
+  const clear = () => { if (!has()) return; E.clipClear(i); say(`Knapp ${i + 1} är tömd.`, ['ÅNGRA', () => { E.clipUndo(); queue(); }]); queue(); };
+  const vol = (v) => { E.clipVol(i, clamp(v, 0, 1.2)); showVol(`KNAPP ${i + 1}`, 'Volym', S.clips[i].vol, 1.2); queue(); };
+  gesture(el, {
+    axes: ['y'], threshold: 14, canHold: has, holdMs: 750, hold: clear,
+    down: () => { v0 = S.clips[i].vol; }, tap: () => tapClip(i),
+    move: (_, __, dy) => { if (has()) vol(v0 - dy / 130); }, end: (m) => m && hide(),
+  });
+  el.addEventListener('keydown', (e) => {
+    const d = { ArrowUp: 0.1, ArrowDown: -0.1 }[e.key];
+    if (d && has()) { e.preventDefault(); vol(S.clips[i].vol + d); hide(); } else if (e.key === 'Delete' || e.key === 'Backspace') clear();
+  });
+  return { el, a, b };
+});
+$('clips').append(...clips.map((t) => t.el));
+E.on('clipDone', ({ i, ok }) => { queue(); if (!ok) say('Hörde ingen sång. Kom närmare micken och försök igen.', null, 5000); else if (ui.tab !== 'song') say(`Sången ligger på knapp ${i + 1}.`); });
+
 /* ---------- Kast ---------- */
 $('throws').append(...THROWS.map(([id, l]) => {
   const el = h('button', { class: 'throw', type: 'button' }, l);
@@ -355,19 +391,18 @@ $('rec').onclick = async () => {
   if (!S.recording) { await attempt(() => E.takeStart()); takeT0 = performance.now(); if (S.recording) { if (S.mic === 'off' && !S.playing) say('Spelar in, men inget låter än. Tryck MICK eller SPELA.', null, 6000); else say('Spelar in allt. Tryck REC igen när du är klar.'); } } else { const t = await attempt(() => E.takeStop()); if (t?.blob) takeSheet(t); }
   takeBusy = false; queue();
 };
-const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function takeSheet(t) {
   const d = new Date(), p = (n) => String(n).padStart(2, '0');
   const name = `klanglabbet-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${t.ext}`;
   const url = t.url || URL.createObjectURL(t.blob), length = (performance.now() - takeT0) / 1000;
   const au = new Audio(url); au.preload = 'auto';
   let raf = 0, kept = false;
-  const note = h('p', { role: 'status' }, 'Tagningen försvinner när du stänger, om du inte sparar eller delar den.');
-  sheet('Tagningen är klar', () => {
+  const note = h('p', { role: 'status' }, 'Tagningen försvinner när du stänger, om du inte lägger den på en knapp, sparar eller delar den.');
+  sheet('Tagningen är klar', (close) => {
     const bar = h('i'), time = h('div', { class: 't' }, clock(length)), btn = h('button', { class: 'key bone', type: 'button' }, 'Lyssna');
     const total = () => (Number.isFinite(au.duration) && au.duration > 0 ? au.duration : length);
     const tick = () => { bar.style.transform = `scaleX(${clamp(au.currentTime / total())})`; time.textContent = `${clock(au.currentTime)} av ${clock(total())}`; if (!au.paused) raf = requestAnimationFrame(tick); };
-    btn.onclick = () => { if (au.paused) { if (S.playing) E.stop(); au.play().then(tick, fail); } else au.pause(); };
+    btn.onclick = () => { if (au.paused) { if (S.playing) E.stop(); E.clipsQuiet(); au.play().then(tick, fail); } else au.pause(); };
     au.onplay = () => { btn.textContent = 'Paus'; }; au.onpause = au.onended = () => { btn.textContent = 'Lyssna'; };
     let file = null; try { file = new File([t.blob], name, { type: t.blob.type }); } catch { /* går inte att dela */ }
     const can = file && navigator.canShare?.({ files: [file] });
@@ -376,6 +411,20 @@ function takeSheet(t) {
       h('div', { class: can ? 'g2' : '' , style: can ? null : 'display:grid' },
         h('a', { class: 'key ' + (can ? '' : 'sig'), href: url, download: name, onclick: () => { kept = true; note.textContent = 'Sparad. Titta bland dina hämtade filer.'; } }, 'Spara'),
         can && h('button', { class: 'key sig', type: 'button', onclick: () => navigator.share({ files: [file], title: 'Klanglabbet' }).then(() => { kept = true; note.textContent = 'Delad.'; }, (e) => { if (e.name !== 'AbortError') note.textContent = 'Det gick inte att dela. Tryck Spara i stället.'; }) }, 'Dela')),
+      h('h3', {}, 'Lägg på en knapp i SÅNG'),
+      h('div', { class: 'slots' }, S.clips.map((c, i) => {
+        const full = c.state !== 'empty', b = h('button', { class: 'key', type: 'button', 'aria-label': `Lägg på knapp ${i + 1}${full ? ', ersätter det som ligger där' : ''}` });
+        const text = () => b.replaceChildren(String(i + 1), h('small', {}, full ? clock(c.dur) : 'Tom'));
+        let ask = 0;
+        b.onclick = async () => {
+          if (full && !ask) { b.replaceChildren('Ersätt?'); ask = setTimeout(() => { ask = 0; text(); }, 2800); return; }
+          clearTimeout(ask); ask = 0; b.disabled = true;
+          const ok = await attempt(() => E.clipFromTake(i, t.blob)); b.disabled = false; text();
+          if (!ok) { note.textContent = 'Tagningen gick inte att lägga på knappen. Är den tyst?'; return; }
+          kept = true; ui.clip = i; close(); setTab('song'); say(`Ligger på knapp ${i + 1}. Tryck på den för att spela.`);
+        };
+        text(); return b;
+      })),
       note,
     ];
   }, () => { cancelAnimationFrame(raf); au.pause(); setTimeout(() => URL.revokeObjectURL(url), 60000); }, () => !kept);
@@ -417,7 +466,7 @@ $('mix').onclick = () => sheet('Nivåer', () => {
 /* ---------- Flikar ---------- */
 const tabBtns = [...document.querySelectorAll('[data-t]')];
 function setTab(t, focus) {
-  if (!['voice', 'pads', 'loop'].includes(t)) t = 'voice';
+  if (!['voice', 'song', 'pads', 'loop'].includes(t)) t = 'voice';
   if (sampling && t !== 'pads') sample();                      // byter man flik är inspelningen klar
   $('msg').classList.remove('show'); ui.tab = t; $('device').dataset.tab = t; persist();
   for (const b of tabBtns) { const on = b.dataset.t === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; $('p-' + b.dataset.t).hidden = !on; if (on && focus) b.focus(); }
@@ -426,7 +475,7 @@ function setTab(t, focus) {
 }
 tabBtns.forEach((b, i) => {
   press2(b, () => setTab(b.dataset.t));
-  b.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); setTab(tabBtns[(i + d + 3) % 3].dataset.t, true); } };
+  b.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); setTab(tabBtns[(i + d + tabBtns.length) % tabBtns.length].dataset.t, true); } };
 });
 
 /* Skärmknappar under LCD-innehållet */
@@ -436,6 +485,7 @@ function softKeys() {
   const b = (id, text, fn) => (soft[id] = h('button', { type: 'button', onclick: fn }, text));
   const sets = {
     voice: () => [b('mode', '', micSheet)],
+    song: () => [b('mode', '', () => (S.mic === 'off' && micChosen ? startMic(micChosen, true) : micSheet())), h('span', { class: 'gap' }), b('hush', 'TYST', () => E.clipsQuiet())],
     pads: () => [
       b('rev', 'BAKLÄNGES', () => { E.setPad(ui.sel, { rev: !S.pads[ui.sel].rev }); E.padHit(ui.sel, 1); queue(); }),
       h('span', { class: 'gap' }),
@@ -487,6 +537,17 @@ function render() {
     press($('live'), S.liveRec); $('live').classList.toggle('live-on', !!S.liveRec);
     setText($('lcdL'), sampling ? 'SPELAR IN' : `PAD ${ui.sel + 1}`); setText($('lcdM'), sampling ? '' : p.name); setText($('lcdR'), sampling ? '' : p.user ? 'Eget ljud' : 'Inbyggt');
     setText($('tip'), ''); $('soft').hidden = !!sampling; press(soft.rev, p.rev);
+  } else if (ui.tab === 'song') {
+    clips.forEach((t, i) => {
+      const c = S.clips[i], txt = c.state === 'empty' ? 'Spela in' : c.state === 'rec' ? 'Klar' : clock(Math.max(1, Math.round(c.dur)));
+      t.el.dataset.s = c.state; setText(t.a.em, txt); setText(t.b.em, txt); t.el.style.setProperty('--v', clamp(c.vol / 1.2));
+      const say2 = { empty: 'tom, tryck för att spela in', rec: 'spelar in, tryck när du är klar', ready: `${txt}, tryck för att spela`, play: 'spelar, tryck för att stoppa' }[c.state];
+      t.el.setAttribute('aria-label', `Sångknapp ${i + 1}: ${say2}`);
+    });
+    const r = recClip();
+    setText($('lcdL'), r >= 0 ? 'SPELAR IN' : 'SÅNG'); setText($('lcdM'), r >= 0 ? `Knapp ${r + 1}` : ''); setText($('lcdR'), ui.sound || '');
+    setText($('tip'), S.clips.every((c) => c.state === 'empty') ? 'Tryck på en knapp och sjung. Tryck igen när du är klar, sen spelar den upp.' : '');
+    setText(soft.mode, S.mic === 'off' ? 'SLÅ PÅ MICK' : MIC[S.mic] + ' ▾'); soft.mode.hidden = r >= 0; soft.hush.hidden = !S.clips.some((c) => c.state === 'play');
   } else {
     tracks.forEach((t, i) => {
       const l = S.loops[i], txt = LOOPTXT[l.state]; t.el.dataset.s = l.state; setText(t.a.em, txt); setText(t.b.em, txt);
@@ -599,6 +660,25 @@ function moveGrab(e) {
 cv.addEventListener('pointermove', moveGrab);
 for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, (e) => { if (grab?.id !== e.pointerId) return; const i = grab.i; grab = null; if (ev === 'pointerup' && !S.playing) E.padHit(i, 1); });
 
+/* Senaste knappens vågform med spelhuvud, eller klocka och nivå under inspelning */
+const clipWave = { key: null, peaks: [] };
+function drawSong() {
+  const r = recClip();
+  if (r >= 0) {
+    const lv = performance.now() - pitchAt < 400 ? clamp(pitch.level * 1.6) : 0;
+    levelHist.push(lv); const n = Math.floor((W - 124) / 4); while (levelHist.length > n) levelHist.shift();
+    type(Math.min(52, H * 0.36)); text(clock(E.clipTime(r)), 10, H * 0.62); type(14, 600); text('Tryck på knappen när du är klar.', 10, H - 12);
+    const mid = 26 + (H - 60) / 2, half = (H - 74) / 2; levelHist.forEach((v, i) => { const a = Math.max(1, v * half); g.fillRect(114 + i * 4, mid - a, 3, a * 2); });
+    return;
+  }
+  const p = S.clips.findIndex((c) => c.state === 'play'), i = p >= 0 && S.clips[ui.clip]?.state !== 'play' ? p : ui.clip, d = E.clipData(i); if (!d) return;
+  const x0 = 50, w = W - x0 - 12, n = Math.floor(w / 3), mid = 26 + (H - 64) / 2, half = (H - 76) / 2;
+  if (clipWave.key !== d || clipWave.peaks.length !== n) { clipWave.key = d; clipWave.peaks = Array.from({ length: n }, (_, k) => { let m = 0; const a = Math.floor(k * d.length / n), b = Math.floor((k + 1) * d.length / n), st = Math.max(1, (b - a) >> 7); for (let j = a; j < b; j += st) m = Math.max(m, Math.abs(d[j])); return m / 32767; }); }
+  const f = S.clips[i].state === 'play' ? E.clipTime(i) / S.clips[i].dur : 1;
+  type(40); text(String(i + 1), 12, mid + 14);
+  clipWave.peaks.forEach((v, k) => { const a = Math.max(1, v * half); g.globalAlpha = k / n <= f ? 1 : 0.3; g.fillRect(x0 + k * 3, mid - a, 2, a * 2); }); g.globalAlpha = 1;
+}
+
 function drawLoop(pos) {
   if (S.loops.every((l) => l.state === 'empty')) return;
   const x0 = 96, w = W - x0 - 12, top = 32, row = (H - top - 40) / 4;
@@ -651,17 +731,18 @@ function frame() {
   if (ui.tab === 'pads' && step !== lastStep) { steps[lastStep]?.classList.remove('now'); steps[step]?.classList.add('now'); }
   lastStep = step;
   if (S.recording) setText($('rec').lastElementChild, clock((performance.now() - takeT0) / 1000));
+  if (ui.tab === 'song') clips.forEach((t, i) => { const c = S.clips[i]; t.el.style.setProperty('--p', c.state === 'rec' ? 1 : c.state === 'play' ? clamp(E.clipTime(i) / c.dur).toFixed(3) : 0); });
   if (ui.tab === 'loop') tracks.forEach((t, i) => t.el.style.setProperty('--p', S.loops[i].state === 'empty' ? 0 : clamp(pos.loopFrac?.[i] || 0).toFixed(3)));
-  const moving = over || sampling || pos.count || (ui.tab === 'voice' && S.mic !== 'off') || (ui.tab === 'loop' && S.playing);
+  const moving = over || sampling || pos.count || (ui.tab === 'voice' && S.mic !== 'off') || (ui.tab === 'loop' && S.playing) || (ui.tab === 'song' && S.clips.some((c) => c.state === 'rec' || c.state === 'play'));
   if (!(dirty || moving) || !W) return;
   dirty = false; g.clearRect(0, 0, W, H); g.fillStyle = g.strokeStyle = INK; g.globalAlpha = 1;
-  if (over) drawOver(over); else if (pos.count) drawCount(pos.count); else if (ui.tab === 'voice') drawVoice(); else if (ui.tab === 'pads') drawPads(pos); else drawLoop(pos);
+  if (over) drawOver(over); else if (pos.count) drawCount(pos.count); else if (ui.tab === 'voice') drawVoice(); else if (ui.tab === 'pads') drawPads(pos); else if (ui.tab === 'song') drawSong(); else drawLoop(pos);
 }
 
 /* ---------- Skärmen vaken när den används ---------- */
 let lock = null, asking = false;
 async function wakeLock() {
-  const need = !document.hidden && (S.playing || S.recording || S.mic !== 'off' || !!sampling);
+  const need = !document.hidden && (S.playing || S.recording || S.mic !== 'off' || !!sampling || S.clips.some((c) => c.state === 'play'));
   if (!navigator.wakeLock || asking) return;
   if (need && !lock) { asking = true; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch { /* strömsparläge */ } asking = false; } else if (!need && lock) { lock.release(); lock = null; }
 }

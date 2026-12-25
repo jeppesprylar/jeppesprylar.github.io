@@ -234,6 +234,9 @@ function tryClose() {
 }
 dlg.addEventListener('cancel', (e) => { e.preventDefault(); tryClose(); });
 dlg.addEventListener('close', () => { if (!dlg.open && dlg.firstChild) closeSheet(); });
+/* Trycket som öppnade arket ger ofta ett klick strax efteråt. Det får varken stänga arket eller välja något. */
+let openedAt = 0;
+dlg.addEventListener('click', (e) => { if (e.detail && performance.now() - openedAt < 300) { e.stopPropagation(); e.preventDefault(); } }, true);
 dlg.addEventListener('click', (e) => { if (e.target === dlg && !keep?.()) closeSheet(); });
 export function sheet(title, build, closed, guard) {
   if (dlg.open) { const f = onClose; onClose = null; f?.(); }
@@ -243,7 +246,7 @@ export function sheet(title, build, closed, guard) {
   dlg.replaceChildren(h('div', { class: 'sheet' }, h('header', {}, h('h2', { id: 'sheetT', tabindex: '-1' }, title), x), h('div', { class: 'sbody' }, build(close))));
   dlg.setAttribute('aria-labelledby', 'sheetT');
   onClose = closed || null; keep = guard || null; clearTimeout(sureT); sureT = 0;
-  if (!dlg.open) dlg.showModal();
+  if (!dlg.open) { dlg.showModal(); openedAt = performance.now(); }
   dlg.querySelector('h2').focus();
   return close;
 }
