@@ -195,7 +195,8 @@ svg { display: block; }
 /* Låt */
 .arr { grid-template-rows: minmax(0, 1fr) auto; }
 #tl { width: 100%; height: 100%; min-height: 0; border-radius: 9px; background: var(--well); touch-action: none; }
-.srcs { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+.srcs { display: grid; grid-template-columns: 46px repeat(8, minmax(0, 1fr)); gap: 5px; } .srcs.loops { grid-template-columns: 46px repeat(4, minmax(0, 1fr)); }
+.src.swap { background: none; box-shadow: inset 0 0 0 1.5px #55575c; color: var(--ink); font-size: 13px; } .src.lp[data-s="play"], .src.lp[data-s="mute"] { background: var(--lcd); color: var(--lcd-ink); }
 .src { height: 46px; border-radius: var(--r); background: var(--well); box-shadow: inset 0 0 0 1.5px #0f1011, 0 1px 0 #48494d; color: var(--dim); font-size: 19px; font-weight: 700; line-height: 1; }
 .src small { display: block; font-size: 11.5px; font-weight: 600; margin-top: 2px; }
 .src[data-s="ready"] { background: #4b4d51; color: var(--ink); } .src[data-s="play"] { background: var(--bone); color: var(--dark); }

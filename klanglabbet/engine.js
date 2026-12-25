@@ -18,7 +18,7 @@ const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'];
 const SCALE = { minor: [0, 2, 3, 5, 7, 8, 10], major: [0, 2, 4, 5, 7, 9, 11] };
 const DEGREES = { minor: [0, 2, 3, 4, 5, 6], major: [0, 1, 2, 3, 4, 5] };   // utan den förminskade
 const GAIN = { voice: 1.5, beat: 0.4, loops: 1, chords: 0.7 };
-const MAX_SAMPLE = 8, MAX_BARS = 128;
+const MAX_SAMPLE = 8, MAX_BARS = 128, SONG_TRACKS = 6;
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const CLIP_COUNT = 8, MAX_CLIP = 90;         // sångknappar, sekunder per knapp
 
@@ -125,7 +125,7 @@ function loadSettings() {
     S.song.snap = d.song.snap !== false;
     if (Array.isArray(d.song.beat)) S.song.beat = d.song.beat.slice(0, MAX_BARS).map(Boolean);
     if (Array.isArray(d.song.blocks)) S.song.blocks = d.song.blocks.filter((b) => b && typeof b.a === 'string' && b.len > 0).map((b) => ({
-      id: newId(), a: b.a, t: Math.round(clamp(b.t, 0, 3)), at: clamp(b.at, 0, MAX_BARS * 4), in: clamp(b.in, 0, 600), len: clamp(b.len, 0.02, 600), vol: clamp(b.vol ?? 1, 0, 1.2),
+      id: newId(), a: b.a, t: Math.round(clamp(b.t, 0, SONG_TRACKS - 1)), at: clamp(b.at, 0, MAX_BARS * 4), in: clamp(b.in, 0, 600), len: clamp(b.len, 0.02, 600), vol: clamp(b.vol ?? 1, 0, 1.2),
     }));
   }
   if (STYLES.some((s) => s.id === d.style)) S.style = d.style;
@@ -400,7 +400,7 @@ function build() {
   n.clips = gain(1, n.music, n.throwSend, n.handLate);
 
   n.voice.port.onmessage = onPitch;
-  n.looper.port.onmessage = ({ data }) => { if (data && 'done' in data) { recDone(data.done); if (data.peak < 0.004) emit('loopSilent', data.done); } };
+  n.looper.port.onmessage = ({ data }) => { if (data && 'got' in data) { loopAsk[data.got]?.(data); return; } if (data && 'done' in data) { recDone(data.done); if (data.peak < 0.004) emit('loopSilent', data.done); } };
   n.tap.port.onmessage = ({ data }) => onTap(data);
 
   ready = true;
@@ -884,12 +884,13 @@ async function padHit(i, vel = 1) {
 
 /* ---------- Loopar ---------- */
 
+const loopSound = [null, null, null, null], loopAsk = [null, null, null, null];   // loopens ljud som block i låten
 const recQ = [];               // inspelningar i tur och ordning, den första är aktuell
 
 function sendRec() {
   const r = recQ[0];
   if (!r || r.sent) return;
-  r.sent = true;
+  r.sent = true; loopSound[r.i] = null;
   const late = clamp(lat + 0.016, 0, 0.6);
   N.handLate.delayTime.value = late;
   N.voiceLate.delayTime.value = S.mic === 'demo' ? lat + 0.01 : 0;  // demorösten är inte sen, den måste försenas
@@ -931,7 +932,7 @@ function loopClear(i) {
   const k = recQ.findIndex((r) => r.i === i);
   if (k >= 0) recQ.splice(k, 1);
   if (ready) N.looper.port.postMessage({ type: 'clear', i });
-  S.loops[i].state = 'empty';
+  S.loops[i].state = 'empty'; loopSound[i] = null;
   if (ready) sendRec();
   changed(false);
 }
@@ -943,7 +944,7 @@ const assets = new Map();                               // id -> ljud, delas av 
 function audioOf(c) {
   if (!c.buf) {
     const b = c.buf = ctx.createBuffer(2, c.l.length, c.sr);
-    [c.l, c.r].forEach((s, ch) => { const d = b.getChannelData(ch); for (let k = 0; k < d.length; k++) d[k] = s[k] / 32767; });
+    [c.l, c.r].forEach((s, ch) => { const d = b.getChannelData(ch), q = (c.g || 1) / 32767; for (let k = 0; k < d.length; k++) d[k] = s[k] * q; });
   }
   return c.buf;
 }
@@ -1073,14 +1074,14 @@ const songLen = () => Math.max(0, ...S.song.blocks.map(blockEnd), (S.song.beat.l
 
 function loadAsset(id, v) {
   if (!v || !v.l || !v.l.length || assets.has(id)) return;
-  assets.set(id, { id, l: v.l, r: v.r || v.l, sr: v.sr || KIT_SR, stored: true });
+  assets.set(id, { id, l: v.l, r: v.r || v.l, sr: v.sr || KIT_SR, loop: v.loop || 0, g: v.g || 1, stored: true });
 }
 async function saveAsset(c, again) {
   if (c.stored) return;
   const d = await db(); if (!d) return;
   try {
     const tx = d.transaction('pads', 'readwrite');
-    tx.objectStore('pads').put({ l: c.l, r: c.r, sr: c.sr }, 'a:' + c.id); c.stored = true;
+    tx.objectStore('pads').put({ l: c.l, r: c.r, sr: c.sr, loop: c.loop || 0, g: c.g || 1 }, 'a:' + c.id); c.stored = true;
     tx.onabort = () => { c.stored = false; fail('full', 'Telefonens lagring är full. Låten finns kvar tills du stänger sidan.'); };
   } catch { dbPromise = null; if (!again) return saveAsset(c, true); }
 }
@@ -1104,26 +1105,55 @@ function songUndo() {
 }
 /* Ett ångrasteg som inte ändrade något ska inte räknas */
 function songUnmark() { if (undoSong.at(-1) === JSON.stringify([S.song.blocks, S.song.beat])) undoSong.pop(); }
-function freeTrack(at, end) {
-  for (let t = 0; t < 4; t++) if (!S.song.blocks.some((b) => b.t === t && b.at < end - 0.01 && blockEnd(b) > at + 0.01)) return t;
-  return 3;
+function freeTrack(at, end, low) {
+  // Sång fylls på uppifrån, loopar nerifrån
+  for (let k = 0; k < SONG_TRACKS; k++) {
+    const t = low ? SONG_TRACKS - 1 - k : k;
+    if (!S.song.blocks.some((b) => b.t === t && b.at < end - 0.01 && blockEnd(b) > at + 0.01)) return t;
+  }
+  return low ? 0 : SONG_TRACKS - 1;
 }
 function songAdd(i, t, at, marked) {
-  const c = clipData[i]; if (!c) return null;
+  return clipData[i] ? songPut(clipData[i], S.clips[i].vol, t, at, marked) : null;
+}
+/* En loop blir ett block som upprepar sig utan skarv när man drar ut kanten */
+async function songAddLoop(i, t, at, marked) {
+  const c = await loopAsset(i);
+  return c ? songPut(c, S.loops[i].vol, t, at, marked) : null;
+}
+async function loopAsset(i) {
+  if (!isLoop(i) || !['play', 'mute'].includes(S.loops[i].state) || !(await init())) return null;
+  if (loopSound[i]) return loopSound[i];
+  const d = await new Promise((res) => {
+    const old = loopAsk[i], fin = (v) => { clearTimeout(timer); if (loopAsk[i] === fin) loopAsk[i] = null; old?.(v); res(v); };
+    const timer = setTimeout(() => fin(null), 2000);
+    loopAsk[i] = fin; N.looper.port.postMessage({ type: 'get', i });
+  });
+  if (loopSound[i]) return loopSound[i];
+  if (!d || !d.len || S.loops[i].state === 'empty') return null;
+  let top = 1;
+  for (let k = 0; k < d.l.length; k++) top = Math.max(top, Math.abs(d.l[k]), Math.abs(d.r[k]));
+  if (top > 1) for (const p of [d.l, d.r]) for (let k = 0; k < p.length; k++) p[k] /= top;
+  const c = loopSound[i] = { id: newId(), l: pack(d.l), r: pack(d.r), sr, loop: d.len / sr, g: top };
+  assets.set(c.id, c);
+  return c;
+}
+function songPut(c, vol, t, at, marked) {
   if (!marked) songMark();
-  const len = c.l.length / c.sr, b = { id: newId(), a: c.id, t: 0, at: clamp(at, 0, MAX_BARS * 4 - 1), in: 0, len, vol: S.clips[i].vol };
-  b.t = t === null || t === undefined ? freeTrack(b.at, blockEnd(b)) : clamp(t, 0, 3);
+  const len = c.loop || c.l.length / c.sr, b = { id: newId(), a: c.id, t: 0, at: clamp(at, 0, MAX_BARS * 4 - 1), in: 0, len, vol };
+  b.t = t === null || t === undefined ? freeTrack(b.at, blockEnd(b), !!c.loop) : clamp(t, 0, SONG_TRACKS - 1);
   S.song.blocks.push(b); saveAsset(c); songRefresh(); changed();
   return b.id;
 }
+const wrapLoop = (s, len) => { const v = ((s % len) + len) % len; return len - v < 1e-4 ? 0 : v; };
 function songSet(id, p) {
   const b = block(id), c = b && assets.get(b.a); if (!c) return;
-  const dur = c.l.length / c.sr;
-  if ('t' in p) b.t = Math.round(clamp(p.t, 0, 3));
+  const dur = c.loop ? Infinity : c.l.length / c.sr;
+  if ('t' in p) b.t = Math.round(clamp(p.t, 0, SONG_TRACKS - 1));
   if ('at' in p) b.at = clamp(p.at, 0, MAX_BARS * 4 - 1);
-  if ('in' in p) b.in = clamp(p.in, 0, dur - 0.05);
+  if ('in' in p) b.in = c.loop ? wrapLoop(p.in, c.loop) : clamp(p.in, 0, dur - 0.05);
   if ('len' in p) b.len = p.len;
-  b.len = clamp(b.len, 0.05, dur - b.in);
+  b.len = clamp(b.len, 0.05, Math.min(dur - b.in, (MAX_BARS * 4 - b.at) * T.spb / sr));
   songRefresh(id); changed();
 }
 function songCopy(id) {
@@ -1141,6 +1171,7 @@ function songSplit(id, beat) {
   const b = block(id); if (!b || beat <= b.at + 0.05 || beat >= blockEnd(b) - 0.05) return null;
   songMark();
   const s = (beat - b.at) * T.spb / sr, n = { ...b, id: newId(), at: beat, in: b.in + s, len: b.len - s };
+  const c = assets.get(b.a); if (c && c.loop) n.in = wrapLoop(n.in, c.loop);
   b.len = s; S.song.blocks.push(n); songRefresh(); changed();
   return n.id;
 }
@@ -1159,12 +1190,12 @@ function songSchedule(until) {
     if (songVoices.has(b.id)) continue;
     const s = (T.start + b.at * T.spb) / sr, e = s + b.len, c = assets.get(b.a);
     if (!c || s >= until || e <= t + 0.02) continue;
-    const at = Math.max(s, t + 0.004), src = ctx.createBufferSource(), g = gain(0, N.clips);
-    src.buffer = audioOf(c); src.connect(g);
+    const at = Math.max(s, t + 0.004), src = ctx.createBufferSource(), g = gain(0, c.loop ? N.loopLevel : N.clips);
+    src.buffer = audioOf(c); if (c.loop) { src.loop = true; src.loopStart = 0; src.loopEnd = c.loop; } src.connect(g);
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(b.vol, at + 0.003);
     g.gain.setValueAtTime(b.vol, Math.max(at + 0.003, e - 0.006)); g.gain.linearRampToValueAtTime(0, Math.max(at + 0.004, e));
     src.onended = () => { src.disconnect(); g.disconnect(); };
-    src.start(at, b.in + at - s, e - at + 0.01);
+    src.start(at, c.loop ? wrapLoop(b.in + at - s, c.loop) : b.in + at - s, e - at + 0.01);
     songVoices.set(b.id, { src, g });
   }
 }
@@ -1439,7 +1470,7 @@ function newBeat(styleId) {
   const st = STYLES.find((s) => s.id === styleId) || STYLES.find((s) => s.id === S.style) || STYLES[0];
   const b = makeBeat(st.id, Math.floor(Math.random() * 1e9), S.pads.filter((p) => p.user).map((p) => p.role));
   usePattern(b); S.style = st.id;
-  setBpm(b.bpm || st.bpm);
+  if (!S.song.blocks.length) setBpm(b.bpm || st.bpm);      // sång och loopar i låten är inspelade i sitt tempo
   changed();
 }
 function usePattern(b) {
@@ -1611,7 +1642,7 @@ export const E = {
 
   loopTap, loopClear,
   loopVol(i, v) { if (!isLoop(i)) return; S.loops[i].vol = clamp(v, 0, 1.2); loopGain(i); changed(false); },
-  songAdd, songSet, songCopy, songDel, songSplit, songBeat, songMark, songUnmark, songUndo, songPlay, songSeek, songExport, songLen, blockEnd,
+  songAdd, songAddLoop, songSet, songCopy, songDel, songSplit, songBeat, songMark, songUnmark, songUndo, songPlay, songSeek, songExport, songLen, blockEnd,
   songSnap(on) { S.song.snap = !!on; changed(); }, asset: (id) => assets.get(id) || null,
   clipTap, clipClear, clipUndo, clipVol, clipFromTake, clipsQuiet,
   clipData(i) { return isClip(i) && clipData[i] ? clipData[i].l : null; },

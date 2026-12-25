@@ -733,6 +733,10 @@ class LooperProcessor extends AudioWorkletProcessor {
         t.rec = true; t.at = Math.round(d.at); t.lat = Math.round(d.lat || 0); t.n = Math.floor(d.len + 1e-6);
       }
       if (d.type === 'clear') { const t = this.tr[d.i]; if (t.rec) this.tr[d.i] = this.blank(); else t.want = 0; t.dying = true; }
+      if (d.type === 'get') {
+        const t = this.tr[d.i], ok = t.len && !t.rec && !t.dying;
+        this.port.postMessage({ got: d.i, len: ok ? t.len : 0, l: ok ? t.L.slice() : null, r: ok ? t.R.slice() : null });
+      }
       if (d.type === 'gain') { const t = this.tr[d.i]; if (!t.dying) t.want = d.v; }
     };
   }

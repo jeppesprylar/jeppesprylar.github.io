@@ -375,7 +375,7 @@ $('clips').append(...clips.map((t) => t.el));
 E.on('clipDone', ({ i, ok, block }) => { queue(); if (!ok) say('Hörde ingen sång. Kom närmare micken och försök igen.', null, 5000); else if (block) { line.select(block); say(`Lagd där du sjöng den. Den finns också på knapp ${i + 1}.`); } else if (ui.tab !== 'song' && ui.tab !== 'arr') say(`Sången ligger på knapp ${i + 1}.`); });
 
 /* ---------- Låt: tidslinje ---------- */
-const line = makeTimeline({ canvas: $('tl'), srcs: $('srcs'), S, E, queue: () => queue(), say: (...a) => say(...a), tapClip, clock });
+const line = makeTimeline({ canvas: $('tl'), srcs: $('srcs'), S, E, queue: () => queue(), say: (...a) => say(...a), tapClip, clock, toLoop: () => setTab('loop') });
 
 /* ---------- Kast ---------- */
 $('throws').append(...THROWS.map(([id, l]) => {
@@ -438,7 +438,7 @@ $('bpm').onclick = () => sheet('Tempo', () => {
   const out = h('output', {}, String(Math.round(S.bpm))), msg = h('p', { role: 'status' }, 'Tryck i takt med musiken minst fyra gånger.');
   const free = h('button', { class: 'key', type: 'button', hidden: true, onclick: () => { [0, 1, 2, 3].forEach((i) => E.loopClear(i)); free.hidden = true; msg.textContent = 'Looparna är tömda. Nu går tempot att ändra.'; queue(); } }, 'Töm looparna');
   const set = (v) => {
-    if (E.setBpm(clamp(Math.round(v), 60, 200)) === false) { msg.textContent = 'Dina loopar är inspelade i det här tempot. Töm dem för att byta.'; free.hidden = false; }
+    if (E.setBpm(clamp(Math.round(v), 60, 200)) === false) { msg.textContent = 'Dina loopar är inspelade i det här tempot. Töm dem för att byta.'; free.hidden = false; } else if (S.song.blocks.length) msg.textContent = 'Obs! Sången och looparna i LÅT följer inte med när tempot ändras.';
     out.textContent = String(Math.round(S.bpm)); queue();
   };
   const rep = (el, d) => { let t = 0; gesture(el, { down: () => { set(S.bpm + d); t = setTimeout(function go() { set(S.bpm + d); t = setTimeout(go, 70); }, 420); }, end: () => clearTimeout(t), tap: (kb) => kb && set(S.bpm + d) }); return el; };
@@ -510,7 +510,11 @@ function softKeys() {
       h('span', { class: 'gap' }),
       (soft.clear = sure(h('button', { type: 'button' }), 'TÖM PAD', 'SÄKER?', () => { E.clearPad(ui.sel); say(`Pad ${ui.sel + 1} har sitt inbyggda ljud igen.`, ['ÅNGRA', () => { E.undoPads(); queue(); }]); queue(); })),
     ],
-    loop: () => [b('mic', 'SLÅ PÅ MICK', () => (micChosen ? startMic(micChosen) : micSheet())), h('span', { class: 'gap' }), (soft.all = sure(h('button', { type: 'button' }), 'TÖM ALLA', 'SÄKER?', () => { [0, 1, 2, 3].forEach((i) => E.loopClear(i)); queue(); }))],
+    loop: () => [b('mic', 'SLÅ PÅ MICK', () => (micChosen ? startMic(micChosen) : micSheet())),
+      b('song', 'LÄGG I LÅT', () => attempt(async () => {
+        const n = await line.addPlaying(); if (!n) { say('Spela in en loop först.'); return; }
+        if (S.playing) E.stop(); setTab('arr'); say(`${n > 1 ? `${n} loopar ligger` : 'Loopen ligger'} i låten. Dra i högra kanten för fler varv.`, ['ÅNGRA', () => { E.songUndo(); line.check(); queue(); }], 6000);
+      })), h('span', { class: 'gap' }), (soft.all = sure(h('button', { type: 'button' }), 'TÖM ALLA', 'SÄKER?', () => { [0, 1, 2, 3].forEach((i) => E.loopClear(i)); queue(); }))],
   };
   $('soft').replaceChildren(...sets[ui.tab]());
 }
@@ -586,7 +590,7 @@ function render() {
     const empty = S.loops.every((l) => l.state === 'empty');
     setText($('lcdL'), 'LOOP'); setText($('lcdM'), S.mic === 'off' ? 'Micken är av' : ''); setText($('lcdR'), keyName);
     setText($('tip'), empty ? S.mic === 'off' ? 'Slå på micken och sjung, eller tryck på spår 1 och spela ackord.' : 'Tryck på spår 1 och sjung. Det loopar av sig självt.' : '');
-    if (soft.all) soft.all.hidden = empty; if (soft.mic) soft.mic.hidden = S.mic !== 'off';
+    if (soft.all) soft.all.hidden = empty; if (soft.song) soft.song.hidden = !S.loops.some((l) => l.state === 'play' || l.state === 'mute'); if (soft.mic) soft.mic.hidden = S.mic !== 'off';
   }
   $('soft').hidden = ui.tab === 'pads' && !!sampling;
   $('note').style.display = ui.tab === 'voice' && S.mic !== 'off' ? 'flex' : 'none';
@@ -690,7 +694,7 @@ for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, (e) => 
 /* Hela låten i miniatyr */
 function drawSongMap(pos) {
   const len = E.songLen(); if (!len) return;
-  const p = pos.song || 0, x0 = 110, w = W - x0 - 12, top = 33, hh = H - top - 42, row = hh / 5, X = (b) => x0 + w * Math.min(1, b / len);
+  const p = pos.song || 0, x0 = 110, w = W - x0 - 12, top = 33, hh = H - top - 42, row = hh / 7, X = (b) => x0 + w * Math.min(1, b / len);
   type(Math.min(46, H * 0.32)); text(clock(p * 60 / S.bpm), 10, top + hh * 0.62); type(14, 600); text(`takt ${Math.floor(p / 4) + 1}`, 10, top + hh * 0.62 + 18);
   g.globalAlpha = 0.14; g.fillRect(x0, top, w, hh); g.globalAlpha = 0.45;
   S.song.beat.forEach((on, i) => { if (on) g.fillRect(X(i * 4), top, X(i * 4 + 4) - X(i * 4) - 1, row - 2); });

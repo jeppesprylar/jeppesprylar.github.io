@@ -2,11 +2,11 @@
    Dra ett block för att flytta, i kanten för att klippa. Dra i tomrum för att bläddra, nyp för att zooma. */
 import { h, clamp, gesture, setText } from './controls.js';
 
-const RULER = 24, EDGE = 18, TRACKS = 4;
+const RULER = 24, EDGE = 18, TRACKS = 6;
 
-export function makeTimeline({ canvas: cv, srcs, S, E, queue, say, tapClip, clock }) {
+export function makeTimeline({ canvas: cv, srcs, S, E, queue, say, tapClip, clock, toLoop }) {
   const g = cv.getContext('2d'), css = getComputedStyle(document.documentElement), v = (n) => css.getPropertyValue(n).trim();
-  const C = { ink: v('--ink'), dim: v('--dim'), bone: v('--bone'), dark: v('--dark'), sig: v('--sig') };
+  const C = { ink: v('--ink'), dim: v('--dim'), bone: v('--bone'), dark: v('--dark'), sig: v('--sig'), lcd: v('--lcd') };
   const FONT = getComputedStyle(document.body).fontFamily;
   let W = 0, H = 0, x0 = 0, z = 22, sel = null, dirty = true, ghost = null, wasPos = -1;
   const row = () => (H - RULER) / (TRACKS + 0.72), beatH = () => row() * 0.72;
@@ -77,7 +77,7 @@ export function makeTimeline({ canvas: cv, srcs, S, E, queue, say, tapClip, cloc
     if (a.kind === 'move') E.songSet(a.b, { at: Math.max(0, snap(b - a.grab)), t: clamp(trackAt(p.y), 0, TRACKS - 1) });
     else if (a.kind === 'out') E.songSet(a.b, { len: (Math.max(o.at + 0.1, snap(b, 0.25)) - o.at) * spb });
     else {
-      const end = o.at + o.len / spb, na = clamp(snap(b, 0.25), Math.max(0, o.at - o.in / spb), end - 0.1);
+      const loop = E.asset(o.a)?.loop, end = o.at + o.len / spb, na = clamp(snap(b, 0.25), loop ? 0 : Math.max(0, o.at - o.in / spb), end - 0.1);
       E.songSet(a.b, { at: na, in: o.in + (na - o.at) * spb, len: (end - na) * spb });
     }
     dirty = true;
@@ -157,9 +157,55 @@ export function makeTimeline({ canvas: cv, srcs, S, E, queue, say, tapClip, cloc
       },
       end: (moved, cancelled) => { ghost = null; dirty = true; if (moved && !cancelled && over) { const id = E.songAdd(i, over.t, over.at); if (id) { select(id); buzz(); } } over = null; },
     });
-    srcs.append(el);
     return { el, sm };
   });
+
+  /* ---------- Looparna, samma rad ---------- */
+  let loops = false;
+  const hasLoop = (i) => ['play', 'mute'].includes(S.loops[i].state);
+  const nextBar = (b) => (S.song.snap ? Math.ceil(b / 4 - 0.02) * 4 : b);
+  async function addLoop(i, t, at) {
+    const id = await E.songAddLoop(i, t, at);
+    if (!id) { say('Loopen gick inte att hämta. Försök igen.'); return null; }
+    buzz(); return id;
+  }
+  const loopKeys = S.loops.map((_, i) => {
+    const sm = h('small'), el = h('button', { class: 'src lp', type: 'button' }, String(i + 1), sm);
+    let over = null, px = 0, py = 0;
+    el.addEventListener('pointerdown', (e) => { px = e.clientX; py = e.clientY; });
+    gesture(el, {
+      threshold: 10,
+      tap: async () => {
+        if (!hasLoop(i)) { toLoop(); say(S.loops[i].state === 'empty' ? `Spela in en loop på spår ${i + 1} först.` : 'Loopen spelas in. Vänta tills den är klar.'); return; }
+        const id = await addLoop(i, null, nextBar(E.position().song)); if (id) { select(id); tip(); }
+      },
+      move: (_, dx, dy) => {
+        if (!hasLoop(i)) return;
+        const r = cv.getBoundingClientRect(), x = px + dx - r.left, y = py + dy - r.top;
+        over = y > 0 && y < H ? { t: clamp(trackAt(y), 0, TRACKS - 1), at: Math.max(0, snap(B(x - 20), 4)), beats: S.loops[i].bars * 4 } : null;
+        ghost = over; dirty = true;
+      },
+      end: async (moved, cancelled) => { const o = over; over = ghost = null; dirty = true; if (moved && !cancelled && o) { const id = await addLoop(i, o.t, o.at); if (id) { select(id); tip(); } } },
+    });
+    return { el, sm };
+  });
+  let tips = 0;
+  const tip = () => { if (tips++ < 2) say('Dra i blockets högra kant så upprepas loopen.', null, 5000); };
+  const swap = h('button', { class: 'src swap', type: 'button', onclick: () => { show(!loops); queue(); } });
+  function show(l) {
+    loops = l; setText(swap, l ? 'SÅNG' : 'LOOP'); swap.setAttribute('aria-label', l ? 'Visa sångknapparna' : 'Visa looparna');
+    srcs.classList.toggle('loops', l); srcs.replaceChildren(swap, ...(l ? loopKeys : keys).map((k) => k.el));
+  }
+  /* Lägger alla loopar som spelar under varandra vid strecket */
+  async function addPlaying() {
+    let list = S.loops.map((_, i) => i).filter((i) => S.loops[i].state === 'play');
+    if (!list.length) list = S.loops.map((_, i) => i).filter(hasLoop);
+    if (!list.length) return 0;
+    const at = nextBar(E.position().song); E.songMark(); let last = null, n = 0;
+    for (const i of list) { const id = await E.songAddLoop(i, null, at, true); if (id) { last = id; n++; } }
+    E.songUnmark(); if (last) { sel = null; loops = true; show(true); scroll(at - 2); }
+    return n;
+  }
 
   /* ---------- Rita ---------- */
   function peaks(c) {
@@ -196,11 +242,12 @@ export function makeTimeline({ canvas: cv, srcs, S, E, queue, say, tapClip, cloc
     for (const b of [...S.song.blocks].sort((q) => (q.id === sel ? 1 : -1))) {
       const x = X(b.at), w = Math.max(5, X(E.blockEnd(b)) - x - 1), y = yT(b.t) + 2, hh = rh - 4; if (x > W || x + w < 0) continue;
       const on = b.id === sel, c = E.asset(b.a);
-      g.fillStyle = on ? C.sig : C.bone; rect(x, y, w, hh, 5); g.fill();
+      g.fillStyle = on ? C.sig : c?.loop ? C.lcd : C.bone; rect(x, y, w, hh, 5); g.fill();
       if (c) {
         const pk = peaks(c), a = Math.max(0, x), e = Math.min(W, x + w), mid = y + hh / 2; g.fillStyle = on ? '#1c0800' : C.dark; g.globalAlpha = 0.8;
-        for (let q = a + 2; q < e - 2; q += 3) { const k = pk[Math.floor((b.in + (q - x) / w * b.len) * 50)] || 0, m = Math.max(1, k * (hh / 2 - 5)); g.fillRect(q, mid - m, 2, m * 2); }
+        for (let q = a + 2; q < e - 2; q += 3) { const k = pk[Math.floor((c.loop ? (b.in + (q - x) / w * b.len) % c.loop : b.in + (q - x) / w * b.len) * 50)] || 0, m = Math.max(1, k * (hh / 2 - 5)); g.fillRect(q, mid - m, 2, m * 2); }
         g.globalAlpha = 1;
+        if (c.loop) for (let s = c.loop - b.in; s < b.len - 0.02; s += c.loop) { const q = x + s / b.len * w; g.fillRect(q - 1, y, 1.5, 6); g.fillRect(q - 1, y + hh - 6, 1.5, 6); }   // här börjar nästa varv
       }
       if (on && w > 34) { g.fillStyle = '#1c0800'; for (const q of [x + 5, x + w - 8]) g.fillRect(q, y + hh * 0.25, 3, hh * 0.5); }
     }
@@ -209,14 +256,20 @@ export function makeTimeline({ canvas: cv, srcs, S, E, queue, say, tapClip, cloc
     const px = X(p); g.fillStyle = C.sig; g.fillRect(px - 1, 0, 2, H); g.beginPath(); g.moveTo(px - 7, 0); g.lineTo(px + 7, 0); g.lineTo(px, 11); g.fill();
   }
 
+  show(false);
   return {
-    draw, select, check, copy, remove, split, selected: () => (block(sel) ? sel : null),
+    addPlaying, draw, select, check, copy, remove, split, selected: () => (block(sel) ? sel : null),
     update() {
       dirty = true;
       keys.forEach(({ el, sm }, i) => {
         const c = S.clips[i], s = c.state; el.dataset.s = s;
         setText(sm, s === 'empty' ? 'tom' : s === 'rec' ? 'klar' : clock(Math.max(1, Math.round(c.dur))));
         el.setAttribute('aria-label', s === 'empty' ? `Knapp ${i + 1} är tom, tryck för att spela in` : s === 'rec' ? `Knapp ${i + 1} spelar in, tryck när du är klar` : `Lägg knapp ${i + 1} i låten`);
+      });
+      loopKeys.forEach(({ el, sm }, i) => {
+        const l = S.loops[i], s = l.state, n = l.bars || S.loopBars; el.dataset.s = s;
+        setText(sm, s === 'empty' ? 'tom' : hasLoop(i) ? `${n} ${n > 1 ? 'takter' : 'takt'}` : 'spelar in');
+        el.setAttribute('aria-label', hasLoop(i) ? `Lägg loop ${i + 1} i låten` : `Loop ${i + 1} är tom, gå till LOOP`);
       });
     },
   };
