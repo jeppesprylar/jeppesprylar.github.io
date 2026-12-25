@@ -18,7 +18,8 @@ const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'];
 const SCALE = { minor: [0, 2, 3, 5, 7, 8, 10], major: [0, 2, 4, 5, 7, 9, 11] };
 const DEGREES = { minor: [0, 2, 3, 4, 5, 6], major: [0, 1, 2, 3, 4, 5] };   // utan den förminskade
 const GAIN = { voice: 1.5, beat: 0.4, loops: 1, chords: 0.7 };
-const MAX_SAMPLE = 8;
+const MAX_SAMPLE = 8, MAX_BARS = 128;
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const CLIP_COUNT = 8, MAX_CLIP = 90;         // sångknappar, sekunder per knapp
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, Number.isFinite(+v) ? +v : a));
@@ -62,6 +63,7 @@ const S = {
   pattern: emptyPattern(), style: null, liveRec: false,
   loops: [0, 1, 2, 3].map(() => ({ state: 'empty', vol: 0.9 })), loopBars: 2,
   clips: Array.from({ length: CLIP_COUNT }, () => ({ state: 'empty', vol: 1, dur: 0 })),
+  song: { on: false, pos: 0, snap: true, blocks: [], beat: [] },   // block: {id, a: ljud, t: spår, at: slag, in: s, len: s, vol}
   chord: { sound: { on: true, amt: 0.5, type: 0 }, space: { on: true, amt: 0.35, type: 1 } },
 };
 let autoPattern = true;        // mönstret är maskinens eget, får bytas ut efter sampling
@@ -84,6 +86,7 @@ function saveSettings() {
     localStorage.setItem(KEY, JSON.stringify({
       tune: S.tune, key: S.key, mode: S.mode, fx: S.fx, bpm: S.bpm, swing: S.swing, levels: S.levels,
       pads: S.pads, pattern: S.pattern, style: S.style, autoPattern, loopBars: S.loopBars, chord: S.chord,
+      song: { snap: S.song.snap, blocks: S.song.blocks, beat: S.song.beat },
     }));
   } catch { /* privat läge eller fullt: då sparas inget */ }
 }
@@ -118,6 +121,13 @@ function loadSettings() {
   if (Array.isArray(d.pads)) d.pads.slice(0, PAD_COUNT).forEach((o, i) => { if (o && !o.user) mergePad(S.pads[i], o); });
   if ([1, 2, 4].includes(d.loopBars)) S.loopBars = d.loopBars;
   for (const id in S.chord) mergeFx(S.chord[id], d.chord && d.chord[id], id === 'space' ? 2 : 3);
+  if (d.song && typeof d.song === 'object') {
+    S.song.snap = d.song.snap !== false;
+    if (Array.isArray(d.song.beat)) S.song.beat = d.song.beat.slice(0, MAX_BARS).map(Boolean);
+    if (Array.isArray(d.song.blocks)) S.song.blocks = d.song.blocks.filter((b) => b && typeof b.a === 'string' && b.len > 0).map((b) => ({
+      id: newId(), a: b.a, t: Math.round(clamp(b.t, 0, 3)), at: clamp(b.at, 0, MAX_BARS * 4), in: clamp(b.in, 0, 600), len: clamp(b.len, 0.02, 600), vol: clamp(b.vol ?? 1, 0, 1.2),
+    }));
+  }
   if (STYLES.some((s) => s.id === d.style)) S.style = d.style;
   let ok = false;
   if (Array.isArray(d.pattern) && d.pattern.length === PAD_COUNT) {
@@ -168,6 +178,7 @@ async function loadPads() {
         if (!c) return res();
         const i = c.key, v = c.value;
         if (typeof i === 'string' && i.startsWith('clip')) loadClip(+i.slice(4), v);
+        if (typeof i === 'string' && i.startsWith('a:')) loadAsset(i.slice(2), v);
         if (isPad(i) && !padTouched[i] && v && v.data && v.data.length) {
           userData[i] = { data: v.data, sr: v.sr || KIT_SR };
           mergePad(S.pads[i], v.pad || {});
@@ -177,6 +188,7 @@ async function loadPads() {
       };
     } catch { res(); }
   });
+  tidySong();
   changed(false);
 }
 
@@ -646,7 +658,7 @@ function measureLatency() {
 function sendTransport() {
   if (!ready) return;
   N.voice.port.postMessage({ start: T.start, spb: T.spb });
-  if (S.playing) N.looper.port.postMessage({ type: 'transport', start: T.start });
+  if (S.playing && !S.song.on) N.looper.port.postMessage({ type: 'transport', start: T.start });
 }
 /* Kör fn när ljudet vid tiden t faktiskt hörs, om transporten inte hunnit stoppas */
 function whenHeard(t, fn) {
@@ -663,12 +675,14 @@ function click(t, strong) {
   o.onended = () => { clicks.delete(o); o.disconnect(); g.disconnect(); };
 }
 
-function start(countIn) {
+function start(countIn, from = null) {
   if (S.playing) return;
   if (S.sampling) return;
   T.gen++;
   const t0 = Math.ceil(frameNow() + sr * 0.09);
   T.start = t0 + (countIn ? barF() : 0); T.next = 0; T.count = !!countIn; T.skip = null;
+  S.song.on = from !== null;
+  if (S.song.on) { T.start = t0 - Math.round(from * T.spb); T.next = Math.ceil(from * 4 - 1e-6); }
   S.playing = true;
   sendTransport();
   if (countIn) {
@@ -690,7 +704,8 @@ async function play() {
 }
 function stop() {
   if (!S.playing) return;
-  S.playing = false; T.gen++; T.count = false;
+  if (S.song.on) { S.song.pos = clamp((heardFrame() - T.start) / T.spb, 0, MAX_BARS * 4); songRefresh(); if (exporting) exporting(); }
+  S.playing = false; T.gen++; T.count = false; S.song.on = false;
   const t = now();
   for (const v of voices) if (v.seq && v.t > t) v.kill();
   for (const o of clicks) o.stop();
@@ -707,13 +722,17 @@ function tick() {
   const t = now(), look = document.hidden ? 1.3 : 0.12;
   schedulePump(t + look);
   if (!S.playing) return;
+  if (S.song.on) {
+    songSchedule(t + look);
+    if (heardFrame() >= T.start + songLen() * T.spb) { stop(); S.song.pos = 0; changed(false); emit('songEnd'); return; }
+  }
   while ((T.start + T.next * T.stepF) / sr < t + look) {
     const abs = T.next++, k = abs % STEPS;
     const at = (T.start + abs * T.stepF + (k & 1 ? S.swing * 0.55 * T.stepF : 0)) / sr;
     if (at < t - 0.02) continue;               // fliken sov: hoppa ikapp i stället för att rassla
     for (let i = 0; i < PAD_COUNT; i++) {
       const v = S.pattern[i][k];
-      if (!v || (T.skip && T.skip[i] === abs)) continue;
+      if (!v || (S.song.on && !S.song.beat[Math.floor(abs / STEPS)]) || (T.skip && T.skip[i] === abs)) continue;
       hit(i, v, at, true);
       whenHeard(at, () => emit('pad', i));
     }
@@ -736,7 +755,7 @@ function tempo(bpm) {
   if (!ready || old === T.stepF) return;
   if (S.playing) T.start += T.next * (old - T.stepF);        // behåll platsen i takten
   pump.next = 0;
-  sendTransport();
+  sendTransport(); songRefresh();
   for (const r of [N.voiceRack, N.seqRack, N.liveRack]) r.time();
   if (throwing.stutter !== undefined) N.perf.port.postMessage({ len: stutterLen(throwing.stutter) });
   refreshDemo();
@@ -888,6 +907,7 @@ const loopGain = (i) => ready && N.looper.port.postMessage({ type: 'gain', i, v:
 
 async function loopTap(i) {
   if (!isLoop(i) || !(await init()) || S.sampling) return;
+  if (S.song.on) stop();                                     // looparna har sin egen klocka
   const L = S.loops[i];
   if (L.state === 'armed') return loopClear(i);
   if (L.state === 'rec') return;
@@ -919,7 +939,14 @@ function loopClear(i) {
 /* ---------- Sångknappar ---------- */
 
 const clipData = new Array(CLIP_COUNT).fill(null);     // {l, r, sr} i Int16, halva minnet
-const clipBuf = new Array(CLIP_COUNT).fill(null);
+const assets = new Map();                               // id -> ljud, delas av knappar och block i låten
+function audioOf(c) {
+  if (!c.buf) {
+    const b = c.buf = ctx.createBuffer(2, c.l.length, c.sr);
+    [c.l, c.r].forEach((s, ch) => { const d = b.getChannelData(ch); for (let k = 0; k < d.length; k++) d[k] = s[k] / 32767; });
+  }
+  return c.buf;
+}
 const clipPlay = new Array(CLIP_COUNT).fill(null);
 const clipTouched = new Array(CLIP_COUNT).fill(false);
 let clipRec = null, clipGone = null;
@@ -928,7 +955,9 @@ const pack = (f) => { const o = new Int16Array(f.length); for (let i = 0; i < f.
 
 function loadClip(i, v) {
   if (!isClip(i) || clipTouched[i] || !v || !v.l || !v.l.length) return;
-  clipData[i] = { l: v.l, r: v.r || v.l, sr: v.sr || KIT_SR };
+  const id = v.id || newId();
+  clipData[i] = assets.get(id) || { id, l: v.l, r: v.r || v.l, sr: v.sr || KIT_SR };
+  assets.set(id, clipData[i]);
   Object.assign(S.clips[i], { state: 'ready', vol: clamp(v.vol ?? 1, 0, 1.2), dur: v.l.length / clipData[i].sr });
 }
 async function saveClip(i, again) {
@@ -936,7 +965,7 @@ async function saveClip(i, again) {
   try {
     const tx = d.transaction('pads', 'readwrite'), st = tx.objectStore('pads'), c = clipData[i];
     tx.onabort = () => fail('full', 'Telefonens lagring är full. Sången finns kvar tills du stänger sidan.');
-    if (c) st.put({ ...c, vol: S.clips[i].vol }, 'clip' + i); else st.delete('clip' + i);
+    if (c) st.put({ id: c.id, l: c.l, r: c.r, sr: c.sr, vol: S.clips[i].vol }, 'clip' + i); else st.delete('clip' + i);
   } catch { dbPromise = null; if (!again) return saveClip(i, true); }
 }
 /* Klipper bort tystnad i början och slutet, så att knappen svarar direkt. null om inget hördes. */
@@ -953,7 +982,8 @@ function setClip(i, l, r, rate) {
   const x = l.slice(a, z), y = r.slice(a, z), m = x.length, f = Math.min(w, m >> 1);
   for (let k = 0; k < f; k++) { const g = k / f; x[k] *= g; y[k] *= g; x[m - 1 - k] *= g; y[m - 1 - k] *= g; }
   clipQuiet(i);
-  clipData[i] = { l: pack(x), r: pack(y), sr: rate }; clipBuf[i] = null; clipTouched[i] = true;
+  clipData[i] = { id: newId(), l: pack(x), r: pack(y), sr: rate }; clipTouched[i] = true;
+  assets.set(clipData[i].id, clipData[i]); setClip.cut = a / rate;
   Object.assign(S.clips[i], { state: 'ready', vol: 1, dur: m / rate });
   saveClip(i); changed(false);
   return true;
@@ -974,7 +1004,7 @@ async function clipTap(i) {
   if (c.state === 'ready') { playClip(i); return; }
   if (S.mic === 'off') return fail('needMic', 'Slå på micken först.');
   clipsQuiet();                                              // annars sjunger högtalaren med
-  clipRec = { i, l: [], r: [], len: 0 };
+  clipRec = { i, l: [], r: [], len: 0, beat: S.playing && S.song.on ? ((now() - lat - 0.016) * sr - T.start) / T.spb : null };
   c.state = 'rec'; N.clipTap.port.postMessage(true); changed(false);
 }
 function clipStop() {
@@ -983,17 +1013,16 @@ function clipStop() {
   const join = (p) => { const o = new Float32Array(r.len); let k = 0; for (const c of p) { o.set(c, k); k += c.length; } return o; };
   S.clips[r.i].state = 'empty';
   const ok = r.len > sr * 0.1 && setClip(r.i, join(r.l), join(r.r), sr);
-  emit('clipDone', { i: r.i, ok });
+  // Sjöng man till låten hamnar biten där den sjöngs
+  let block = null;
+  if (ok && r.beat !== null) { songMark(); block = songAdd(r.i, null, Math.max(0, r.beat + setClip.cut * sr / T.spb), true); }
+  emit('clipDone', { i: r.i, ok, block });
   changed(false);
 }
 function playClip(i) {
   const c = clipData[i]; if (!c) return;
-  if (!clipBuf[i]) {
-    const b = clipBuf[i] = ctx.createBuffer(2, c.l.length, c.sr);
-    [c.l, c.r].forEach((s, ch) => { const d = b.getChannelData(ch); for (let k = 0; k < d.length; k++) d[k] = s[k] / 32767; });
-  }
   const src = ctx.createBufferSource(), g = gain(S.clips[i].vol, N.clips), t = now() + 0.005;
-  src.buffer = clipBuf[i]; src.connect(g);
+  src.buffer = audioOf(c); src.connect(g);
   const p = clipPlay[i] = { src, g, t };
   src.onended = () => { src.disconnect(); g.disconnect(); if (clipPlay[i] === p) { clipPlay[i] = null; if (S.clips[i].state === 'play') { S.clips[i].state = 'ready'; changed(false); } } };
   src.start(t); S.clips[i].state = 'play'; changed(false);
@@ -1008,7 +1037,7 @@ function clipClear(i) {
   if (!isClip(i) || !clipData[i]) return;
   clipQuiet(i);
   clipGone = { i, data: clipData[i], vol: S.clips[i].vol };
-  clipData[i] = clipBuf[i] = null; clipTouched[i] = true;
+  clipData[i] = null; clipTouched[i] = true;
   Object.assign(S.clips[i], { state: 'empty', vol: 1, dur: 0 });
   saveClip(i); changed(false);
 }
@@ -1033,6 +1062,136 @@ async function clipFromTake(i, blob) {
     const l = b.getChannelData(0), r = b.getChannelData(b.numberOfChannels > 1 ? 1 : 0), n = Math.min(b.length, MAX_CLIP * 2 * b.sampleRate);
     return setClip(i, l.subarray(0, n), r.subarray(0, n), b.sampleRate);
   } catch (e) { console.error(e); return false; }
+}
+
+/* ---------- Låten: block på fyra spår och ett beatspår ---------- */
+
+const songVoices = new Map(), undoSong = [];
+const blockEnd = (b) => b.at + b.len * sr / T.spb;      // i slag
+const block = (id) => S.song.blocks.find((b) => b.id === id);
+const songLen = () => Math.max(0, ...S.song.blocks.map(blockEnd), (S.song.beat.lastIndexOf(true) + 1) * 4);
+
+function loadAsset(id, v) {
+  if (!v || !v.l || !v.l.length || assets.has(id)) return;
+  assets.set(id, { id, l: v.l, r: v.r || v.l, sr: v.sr || KIT_SR, stored: true });
+}
+async function saveAsset(c, again) {
+  if (c.stored) return;
+  const d = await db(); if (!d) return;
+  try {
+    const tx = d.transaction('pads', 'readwrite');
+    tx.objectStore('pads').put({ l: c.l, r: c.r, sr: c.sr }, 'a:' + c.id); c.stored = true;
+    tx.onabort = () => { c.stored = false; fail('full', 'Telefonens lagring är full. Låten finns kvar tills du stänger sidan.'); };
+  } catch { dbPromise = null; if (!again) return saveAsset(c, true); }
+}
+/* Vid start: block utan ljud tas bort, och ljud som ingen använder längre städas ur lagringen */
+async function tidySong() {
+  S.song.blocks = S.song.blocks.filter((b) => assets.has(b.a));
+  const used = new Set(S.song.blocks.map((b) => b.a)), d = await db(); if (!d) return;
+  try {
+    const st = d.transaction('pads', 'readwrite').objectStore('pads');
+    for (const [id, c] of assets) if (c.stored && !used.has(id)) { st.delete('a:' + id); c.stored = false; }
+  } catch { /* nästa gång */ }
+}
+function songMark() {
+  undoSong.push(JSON.stringify([S.song.blocks, S.song.beat]));
+  if (undoSong.length > 40) undoSong.shift();
+}
+function songUndo() {
+  if (!undoSong.length) return false;
+  [S.song.blocks, S.song.beat] = JSON.parse(undoSong.pop());
+  songRefresh(); changed(); return true;
+}
+/* Ett ångrasteg som inte ändrade något ska inte räknas */
+function songUnmark() { if (undoSong.at(-1) === JSON.stringify([S.song.blocks, S.song.beat])) undoSong.pop(); }
+function freeTrack(at, end) {
+  for (let t = 0; t < 4; t++) if (!S.song.blocks.some((b) => b.t === t && b.at < end - 0.01 && blockEnd(b) > at + 0.01)) return t;
+  return 3;
+}
+function songAdd(i, t, at, marked) {
+  const c = clipData[i]; if (!c) return null;
+  if (!marked) songMark();
+  const len = c.l.length / c.sr, b = { id: newId(), a: c.id, t: 0, at: clamp(at, 0, MAX_BARS * 4 - 1), in: 0, len, vol: S.clips[i].vol };
+  b.t = t === null || t === undefined ? freeTrack(b.at, blockEnd(b)) : clamp(t, 0, 3);
+  S.song.blocks.push(b); saveAsset(c); songRefresh(); changed();
+  return b.id;
+}
+function songSet(id, p) {
+  const b = block(id), c = b && assets.get(b.a); if (!c) return;
+  const dur = c.l.length / c.sr;
+  if ('t' in p) b.t = Math.round(clamp(p.t, 0, 3));
+  if ('at' in p) b.at = clamp(p.at, 0, MAX_BARS * 4 - 1);
+  if ('in' in p) b.in = clamp(p.in, 0, dur - 0.05);
+  if ('len' in p) b.len = p.len;
+  b.len = clamp(b.len, 0.05, dur - b.in);
+  songRefresh(id); changed();
+}
+function songCopy(id) {
+  const b = block(id); if (!b) return null;
+  songMark();
+  const end = blockEnd(b), n = { ...b, id: newId(), at: Math.min(MAX_BARS * 4 - 1, S.song.snap ? Math.ceil(end - 0.05) : end) };
+  S.song.blocks.push(n); songRefresh(); changed();
+  return n.id;
+}
+function songDel(id) {
+  if (!block(id)) return;
+  songMark(); S.song.blocks = S.song.blocks.filter((b) => b.id !== id); songRefresh(); changed();
+}
+function songSplit(id, beat) {
+  const b = block(id); if (!b || beat <= b.at + 0.05 || beat >= blockEnd(b) - 0.05) return null;
+  songMark();
+  const s = (beat - b.at) * T.spb / sr, n = { ...b, id: newId(), at: beat, in: b.in + s, len: b.len - s };
+  b.len = s; S.song.blocks.push(n); songRefresh(); changed();
+  return n.id;
+}
+function songBeat(bar, on) {
+  if (!(bar >= 0 && bar < MAX_BARS)) return;
+  while (S.song.beat.length <= bar) S.song.beat.push(false);
+  S.song.beat[bar] = !!on; changed();
+}
+function killSong(v) { to(v.g.gain, 0, 0.004); try { v.src.stop(now() + 0.03); } catch { /* redan slut */ } }
+function songRefresh(only) {
+  for (const [id, v] of [...songVoices]) if (!only || id === only || !block(id)) { killSong(v); songVoices.delete(id); }
+}
+function songSchedule(until) {
+  const t = now();
+  for (const b of S.song.blocks) {
+    if (songVoices.has(b.id)) continue;
+    const s = (T.start + b.at * T.spb) / sr, e = s + b.len, c = assets.get(b.a);
+    if (!c || s >= until || e <= t + 0.02) continue;
+    const at = Math.max(s, t + 0.004), src = ctx.createBufferSource(), g = gain(0, N.clips);
+    src.buffer = audioOf(c); src.connect(g);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(b.vol, at + 0.003);
+    g.gain.setValueAtTime(b.vol, Math.max(at + 0.003, e - 0.006)); g.gain.linearRampToValueAtTime(0, Math.max(at + 0.004, e));
+    src.onended = () => { src.disconnect(); g.disconnect(); };
+    src.start(at, b.in + at - s, e - at + 0.01);
+    songVoices.set(b.id, { src, g });
+  }
+}
+async function songPlay(from = S.song.pos) {
+  if (!(await init()) || S.sampling) return false;
+  const len = songLen(); if (!len) return false;
+  if (S.playing) stop();
+  clipsQuiet();
+  start(false, from >= len - 0.05 ? 0 : from);
+  return true;
+}
+function songSeek(beat) {
+  const p = clamp(beat, 0, MAX_BARS * 4);
+  if (S.playing && S.song.on) { stop(); S.song.pos = p; songPlay(p); } else { S.song.pos = p; changed(false); }
+}
+/* Spelar igenom låten och tar upp den. Kasten går att använda under tiden. */
+let exporting = null;
+async function songExport() {
+  if (exporting || !songLen()) return null;
+  if (take || !(await init())) return null;
+  micOff();
+  if (!(await takeStart())) return null;
+  const ended = new Promise((r) => { exporting = r; });
+  if (!(await songPlay(0))) { exporting = null; await takeStop(); return null; }
+  await ended; exporting = null;
+  await new Promise((r) => setTimeout(r, 1500));            // låt eko och rymd klinga ut
+  return takeStop();
 }
 
 /* ---------- Ackord ---------- */
@@ -1392,10 +1551,12 @@ function setLevel(name, v) {
 
 function position() {
   const out = { beat: 0, bar: 0, step: 0, count: 0, loopFrac: [0, 0, 0, 0] };
-  if (!ready || !S.playing) return out;
+  if (!ready || !S.playing) { out.song = S.song.pos; return out; }
   const h = heardFrame(), beat = (h - T.start) / T.spb;
-  if (beat < 0) { if (T.count) out.count = clamp(Math.ceil(-beat), 1, 4); return out; }
+  if (beat < 0) { out.song = S.song.on ? 0 : S.song.pos; if (T.count) out.count = clamp(Math.ceil(-beat), 1, 4); return out; }
+  out.song = S.song.on ? beat : S.song.pos;
   out.beat = beat; out.bar = Math.floor(beat / 4); out.step = Math.floor(beat * 4) % STEPS;
+  if (S.song.on) return out;
   S.loops.forEach((L, i) => {
     if (L.state === 'empty' || L.state === 'armed') return;
     const r = L.state === 'rec' && recQ.find((q) => q.i === i);
@@ -1450,6 +1611,8 @@ export const E = {
 
   loopTap, loopClear,
   loopVol(i, v) { if (!isLoop(i)) return; S.loops[i].vol = clamp(v, 0, 1.2); loopGain(i); changed(false); },
+  songAdd, songSet, songCopy, songDel, songSplit, songBeat, songMark, songUnmark, songUndo, songPlay, songSeek, songExport, songLen, blockEnd,
+  songSnap(on) { S.song.snap = !!on; changed(); }, asset: (id) => assets.get(id) || null,
   clipTap, clipClear, clipUndo, clipVol, clipFromTake, clipsQuiet,
   clipData(i) { return isClip(i) && clipData[i] ? clipData[i].l : null; },
   clipTime(i) { return clipRec && clipRec.i === i ? clipRec.len / sr : clipPlay[i] ? clamp(now() - lat - clipPlay[i].t, 0, S.clips[i].dur) : 0; },

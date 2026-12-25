@@ -1,6 +1,7 @@
 /* Klanglabbet – gränssnittet. Allt ljud sköts av engine.js. */
 import { E } from './engine.js';
 import { STYLES } from './sampler.js';
+import { makeTimeline } from './timeline.js';
 import { h, setText, clamp, gesture, holdKey, fxTile, knob, sheet, sheetOpen } from './controls.js';
 
 const $ = (id) => document.getElementById(id);
@@ -371,7 +372,10 @@ const clips = S.clips.map((_, i) => {
   return { el, a, b };
 });
 $('clips').append(...clips.map((t) => t.el));
-E.on('clipDone', ({ i, ok }) => { queue(); if (!ok) say('Hörde ingen sång. Kom närmare micken och försök igen.', null, 5000); else if (ui.tab !== 'song') say(`Sången ligger på knapp ${i + 1}.`); });
+E.on('clipDone', ({ i, ok, block }) => { queue(); if (!ok) say('Hörde ingen sång. Kom närmare micken och försök igen.', null, 5000); else if (block) { line.select(block); say(`Lagd där du sjöng den. Den finns också på knapp ${i + 1}.`); } else if (ui.tab !== 'song' && ui.tab !== 'arr') say(`Sången ligger på knapp ${i + 1}.`); });
+
+/* ---------- Låt: tidslinje ---------- */
+const line = makeTimeline({ canvas: $('tl'), srcs: $('srcs'), S, E, queue: () => queue(), say: (...a) => say(...a), tapClip, clock });
 
 /* ---------- Kast ---------- */
 $('throws').append(...THROWS.map(([id, l]) => {
@@ -384,21 +388,21 @@ $('throws').append(...THROWS.map(([id, l]) => {
 }));
 
 /* ---------- Topprad ---------- */
-press2($('play'), () => attempt(async () => { await E.toggle(); queue(); }));
+press2($('play'), () => attempt(async () => { if (ui.tab !== 'arr' || S.playing) await E.toggle(); else if (!(await E.songPlay())) say('Låten är tom. Lägg dit en sångknapp eller lite beat först.'); queue(); }));
 let takeT0 = 0, takeBusy = false;
 $('rec').onclick = async () => {
-  if (takeBusy) return; takeBusy = true;
+  if (takeBusy) { if (S.recording && S.song.on) E.stop(); return; } takeBusy = true;
   if (!S.recording) { await attempt(() => E.takeStart()); takeT0 = performance.now(); if (S.recording) { if (S.mic === 'off' && !S.playing) say('Spelar in, men inget låter än. Tryck MICK eller SPELA.', null, 6000); else say('Spelar in allt. Tryck REC igen när du är klar.'); } } else { const t = await attempt(() => E.takeStop()); if (t?.blob) takeSheet(t); }
   takeBusy = false; queue();
 };
-function takeSheet(t) {
+function takeSheet(t, title = 'Tagningen är klar') {
   const d = new Date(), p = (n) => String(n).padStart(2, '0');
   const name = `klanglabbet-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${t.ext}`;
   const url = t.url || URL.createObjectURL(t.blob), length = (performance.now() - takeT0) / 1000;
   const au = new Audio(url); au.preload = 'auto';
   let raf = 0, kept = false;
   const note = h('p', { role: 'status' }, 'Tagningen försvinner när du stänger, om du inte lägger den på en knapp, sparar eller delar den.');
-  sheet('Tagningen är klar', (close) => {
+  sheet(title, (close) => {
     const bar = h('i'), time = h('div', { class: 't' }, clock(length)), btn = h('button', { class: 'key bone', type: 'button' }, 'Lyssna');
     const total = () => (Number.isFinite(au.duration) && au.duration > 0 ? au.duration : length);
     const tick = () => { bar.style.transform = `scaleX(${clamp(au.currentTime / total())})`; time.textContent = `${clock(au.currentTime)} av ${clock(total())}`; if (!au.paused) raf = requestAnimationFrame(tick); };
@@ -463,10 +467,20 @@ $('mix').onclick = () => sheet('Nivåer', () => {
   return [h('div', { class: 'levels' }, levelTiles.map((t) => t.el)), h('p', {}, 'Dra upp eller ner. Tryck för att tysta.')];
 }, () => { levelTiles = []; });
 
+async function saveSong() {
+  if (takeBusy || S.recording) { say('Avsluta inspelningen först.'); return; }
+  if (!E.songLen()) { say('Låten är tom än.'); return; }
+  takeBusy = true; takeT0 = performance.now();
+  const p = attempt(() => E.songExport());
+  say('Spelar igenom låten och sparar den. Du kan använda kasten under tiden.', null, 6000);
+  const t = await p; takeBusy = false; queue();
+  if (t?.blob) takeSheet(t, 'Låten är klar');
+}
+
 /* ---------- Flikar ---------- */
 const tabBtns = [...document.querySelectorAll('[data-t]')];
 function setTab(t, focus) {
-  if (!['voice', 'song', 'pads', 'loop'].includes(t)) t = 'voice';
+  if (!['voice', 'song', 'pads', 'loop', 'arr'].includes(t)) t = 'voice';
   if (sampling && t !== 'pads') sample();                      // byter man flik är inspelningen klar
   $('msg').classList.remove('show'); ui.tab = t; $('device').dataset.tab = t; persist();
   for (const b of tabBtns) { const on = b.dataset.t === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; $('p-' + b.dataset.t).hidden = !on; if (on && focus) b.focus(); }
@@ -485,6 +499,11 @@ function softKeys() {
   const b = (id, text, fn) => (soft[id] = h('button', { type: 'button', onclick: fn }, text));
   const sets = {
     voice: () => [b('mode', '', micSheet)],
+    arr: () => [
+      b('copy', 'KOPIERA', line.copy), b('cut', 'DELA', line.split), b('del', 'TA BORT', line.remove),
+      b('undo', 'ÅNGRA', () => { if (!E.songUndo()) say('Det finns inget mer att ångra.'); line.check(); queue(); }),
+      b('snap', '', () => { E.songSnap(!S.song.snap); say(S.song.snap ? 'Blocken fäster mot takten.' : 'Blocken går att lägga helt fritt.'); queue(); }), h('span', { class: 'gap' }),
+      b('out', 'SPARA LÅT', saveSong)],
     song: () => [b('mode', '', () => (S.mic === 'off' && micChosen ? startMic(micChosen, true) : micSheet())), h('span', { class: 'gap' }), b('hush', 'TYST', () => E.clipsQuiet())],
     pads: () => [
       b('rev', 'BAKLÄNGES', () => { E.setPad(ui.sel, { rev: !S.pads[ui.sel].rev }); E.padHit(ui.sel, 1); queue(); }),
@@ -537,6 +556,14 @@ function render() {
     press($('live'), S.liveRec); $('live').classList.toggle('live-on', !!S.liveRec);
     setText($('lcdL'), sampling ? 'SPELAR IN' : `PAD ${ui.sel + 1}`); setText($('lcdM'), sampling ? '' : p.name); setText($('lcdR'), sampling ? '' : p.user ? 'Eget ljud' : 'Inbyggt');
     setText($('tip'), ''); $('soft').hidden = !!sampling; press(soft.rev, p.rev);
+  } else if (ui.tab === 'arr') {
+    line.update();
+    const sel = line.selected(), any = E.songLen() > 0;
+    setText($('lcdL'), 'LÅT'); setText($('lcdM'), sel ? 'Block valt' : ''); setText($('lcdR'), any ? clock(E.songLen() * 60 / S.bpm) : '');
+    setText($('tip'), any ? '' : S.clips.some((c) => c.state === 'ready') ? 'Tryck på en siffra så hamnar sången i låten. Tryck på översta raden för beat.' : 'Tryck på en siffra och sjung. Tryck igen när du är klar, och en gång till för att lägga den i låten.');
+    for (const k of ['copy', 'cut', 'del']) soft[k].hidden = !sel;
+    soft.undo.hidden = !any && !sel; soft.snap.hidden = !!sel || !any; soft.out.hidden = !!sel || !any;
+    setText(soft.snap, S.song.snap ? 'FÄST PÅ' : 'FÄST AV'); press(soft.snap, S.song.snap);
   } else if (ui.tab === 'song') {
     clips.forEach((t, i) => {
       const c = S.clips[i], txt = c.state === 'empty' ? 'Spela in' : c.state === 'rec' ? 'Klar' : clock(Math.max(1, Math.round(c.dur)));
@@ -660,6 +687,17 @@ function moveGrab(e) {
 cv.addEventListener('pointermove', moveGrab);
 for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, (e) => { if (grab?.id !== e.pointerId) return; const i = grab.i; grab = null; if (ev === 'pointerup' && !S.playing) E.padHit(i, 1); });
 
+/* Hela låten i miniatyr */
+function drawSongMap(pos) {
+  const len = E.songLen(); if (!len) return;
+  const p = pos.song || 0, x0 = 110, w = W - x0 - 12, top = 33, hh = H - top - 42, row = hh / 5, X = (b) => x0 + w * Math.min(1, b / len);
+  type(Math.min(46, H * 0.32)); text(clock(p * 60 / S.bpm), 10, top + hh * 0.62); type(14, 600); text(`takt ${Math.floor(p / 4) + 1}`, 10, top + hh * 0.62 + 18);
+  g.globalAlpha = 0.14; g.fillRect(x0, top, w, hh); g.globalAlpha = 0.45;
+  S.song.beat.forEach((on, i) => { if (on) g.fillRect(X(i * 4), top, X(i * 4 + 4) - X(i * 4) - 1, row - 2); });
+  for (const b of S.song.blocks) { g.globalAlpha = b.id === line.selected() ? 1 : 0.7; g.fillRect(X(b.at), top + (b.t + 1) * row, Math.max(2, X(E.blockEnd(b)) - X(b.at) - 1), row - 2); }
+  g.globalAlpha = 1; g.fillRect(X(p) - 1.5, top - 3, 3, hh + 6);
+}
+
 /* Senaste knappens vågform med spelhuvud, eller klocka och nivå under inspelning */
 const clipWave = { key: null, peaks: [] };
 function drawSong() {
@@ -731,12 +769,13 @@ function frame() {
   if (ui.tab === 'pads' && step !== lastStep) { steps[lastStep]?.classList.remove('now'); steps[step]?.classList.add('now'); }
   lastStep = step;
   if (S.recording) setText($('rec').lastElementChild, clock((performance.now() - takeT0) / 1000));
+  if (ui.tab === 'arr') line.draw(pos);
   if (ui.tab === 'song') clips.forEach((t, i) => { const c = S.clips[i]; t.el.style.setProperty('--p', c.state === 'rec' ? 1 : c.state === 'play' ? clamp(E.clipTime(i) / c.dur).toFixed(3) : 0); });
   if (ui.tab === 'loop') tracks.forEach((t, i) => t.el.style.setProperty('--p', S.loops[i].state === 'empty' ? 0 : clamp(pos.loopFrac?.[i] || 0).toFixed(3)));
-  const moving = over || sampling || pos.count || (ui.tab === 'voice' && S.mic !== 'off') || (ui.tab === 'loop' && S.playing) || (ui.tab === 'song' && S.clips.some((c) => c.state === 'rec' || c.state === 'play'));
+  const moving = over || sampling || pos.count || (ui.tab === 'voice' && S.mic !== 'off') || (ui.tab === 'loop' && S.playing) || (ui.tab === 'arr' && S.playing) || (ui.tab === 'song' && S.clips.some((c) => c.state === 'rec' || c.state === 'play'));
   if (!(dirty || moving) || !W) return;
   dirty = false; g.clearRect(0, 0, W, H); g.fillStyle = g.strokeStyle = INK; g.globalAlpha = 1;
-  if (over) drawOver(over); else if (pos.count) drawCount(pos.count); else if (ui.tab === 'voice') drawVoice(); else if (ui.tab === 'pads') drawPads(pos); else if (ui.tab === 'song') drawSong(); else drawLoop(pos);
+  if (over) drawOver(over); else if (pos.count) drawCount(pos.count); else if (ui.tab === 'voice') drawVoice(); else if (ui.tab === 'pads') drawPads(pos); else if (ui.tab === 'song') drawSong(); else if (ui.tab === 'arr') drawSongMap(pos); else drawLoop(pos);
 }
 
 /* ---------- Skärmen vaken när den används ---------- */

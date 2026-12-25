@@ -192,13 +192,22 @@ svg { display: block; }
 .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .slots .key { padding: 0 2px; flex-direction: column; gap: 1px; } .slots small { font-size: 13px; font-weight: 500; }
 
+/* Låt */
+.arr { grid-template-rows: minmax(0, 1fr) auto; }
+#tl { width: 100%; height: 100%; min-height: 0; border-radius: 9px; background: var(--well); touch-action: none; }
+.srcs { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+.src { height: 46px; border-radius: var(--r); background: var(--well); box-shadow: inset 0 0 0 1.5px #0f1011, 0 1px 0 #48494d; color: var(--dim); font-size: 19px; font-weight: 700; line-height: 1; }
+.src small { display: block; font-size: 11.5px; font-weight: 600; margin-top: 2px; }
+.src[data-s="ready"] { background: #4b4d51; color: var(--ink); } .src[data-s="play"] { background: var(--bone); color: var(--dark); }
+.src[data-s="rec"] { background: var(--sig); color: #1c0800; } .src.down { box-shadow: 0 0 0 2.5px var(--sig); }
+
 /* Kast */
 .throws { grid-area: throws; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
 .throw { height: 44px; border-radius: 22px; background: var(--key); box-shadow: inset 0 1px 0 var(--key-hi), 0 2px 0 var(--key-lo); font-size: 14px; font-weight: 700; letter-spacing: .01em; }
 .throw.lit { background: var(--sig); color: #1c0800; transform: translateY(2px); box-shadow: none; }
 
 /* Flikar */
-.tabs { grid-area: tabs; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 58px; gap: 4px; }
+.tabs { grid-area: tabs; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) 52px; gap: 3px; }
 .tabs button { height: 46px; font-size: 17px; font-weight: 700; color: var(--dim); position: relative; border-radius: var(--r); }
 .tabs button[aria-selected="true"] { color: var(--ink); background: var(--well); }
 .tabs button[aria-selected="true"]::before { content: ""; position: absolute; left: 14px; right: 14px; bottom: 5px; height: 3px; background: var(--sig); }

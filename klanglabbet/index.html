@@ -83,6 +83,11 @@ LJUD</span></button>
     <div class="tracks clips" id="clips"></div>
   </section>
 
+  <section class="panel arr" id="p-arr" role="tabpanel" aria-label="Låt" hidden>
+    <canvas id="tl" tabindex="0" role="application" aria-label="Tidslinje. Enter väljer nästa block, piltangenter flyttar, C kopierar, Delete tar bort."></canvas>
+    <div class="srcs" id="srcs" role="group" aria-label="Sångknappar att lägga i låten"></div>
+  </section>
+
   <div class="throws" id="throws" role="group" aria-label="Kasteffekter, håll inne"></div>
 
   <nav class="tabs" role="tablist">
@@ -90,6 +95,7 @@ LJUD</span></button>
     <button role="tab" type="button" data-t="song" aria-controls="p-song">SÅNG</button>
     <button role="tab" type="button" data-t="pads" aria-controls="p-pads">PADS</button>
     <button role="tab" type="button" data-t="loop" aria-controls="p-loop">LOOP</button>
+    <button role="tab" type="button" data-t="arr" aria-controls="p-arr">LÅT</button>
     <button class="mix" id="mix" type="button">NIVÅ</button>
   </nav>
 </main>
