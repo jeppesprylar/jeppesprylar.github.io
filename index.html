@@ -45,33 +45,12 @@
     }
 
     header {
-      padding: 88px 0 48px;
+      padding: 48px 0 28px;
       text-align: center;
     }
 
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(110, 231, 183, 0.1);
-      border: 1px solid rgba(110, 231, 183, 0.25);
-      color: var(--accent);
-      font-size: 0.85rem;
-      font-weight: 500;
-      margin-bottom: 24px;
-    }
-
-    .badge-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--accent);
-    }
-
     h1 {
-      font-size: clamp(2.8rem, 7vw, 4.5rem);
+      font-size: clamp(2.2rem, 6vw, 3.2rem);
       font-weight: 800;
       letter-spacing: -0.04em;
       line-height: 1.05;
@@ -79,19 +58,11 @@
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-      margin-bottom: 18px;
-    }
-
-    .subtitle {
-      max-width: 520px;
-      margin: 0 auto;
-      color: var(--muted);
-      font-size: 1.125rem;
     }
 
     main {
       flex: 1;
-      padding: 24px 0 80px;
+      padding: 12px 0 56px;
     }
 
     .section-title {
@@ -129,11 +100,6 @@
 
     a.card:hover {
       border-color: rgba(110, 231, 183, 0.45);
-    }
-
-    .card.placeholder {
-      border-style: dashed;
-      background: rgba(22, 26, 35, 0.55);
     }
 
     .tag.live {
@@ -205,20 +171,11 @@
 <body>
   <div class="container">
     <header>
-      <div class="badge">
-        <span class="badge-dot"></span>
-        Under uppbyggnad
-      </div>
       <h1>jeppesprylar</h1>
-      <p class="subtitle">
-        Här samlar jag olika appar, experiment och kul projekt jag har skapat.
-        Nya grejer dyker upp här vartefter!
-      </p>
     </header>
 
     <main>
-      <p class="section-title">Projekt</p>
-      <section class="grid" aria-label="Projektlista">
+      <section class="grid" aria-label="Appar">
         <a class="card" href="resekassa/">
           <div class="card-icon" aria-hidden="true">🧳</div>
           <h2>Resekassa</h2>
@@ -239,13 +196,6 @@
           <p>Live tidräknare för födelsedagar och nedräkningar: sekunder, hjärtslag, fullmånar, varv runt solen och nästa milstolpe.</p>
           <span class="tag live">Öppna ↗</span>
         </a>
-
-        <article class="card placeholder">
-          <div class="card-icon" aria-hidden="true">🛠️</div>
-          <h2>Nästa idé</h2>
-          <p>Ett litet verktyg, spel eller något annat kul som dyker upp längs vägen.</p>
-          <span class="tag">Kommer snart</span>
-        </article>
       </section>
     </main>
 
