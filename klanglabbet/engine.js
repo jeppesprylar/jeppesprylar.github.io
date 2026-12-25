@@ -1,0 +1,1354 @@
+/* Klanglabbet – motorn. Ljudgraf, transport, sequencer, loopar, ackord,
+   inspelning och lagring. Själva röst-DSP:n ligger i dsp.js.
+
+   mick|demo -> voice -> röstbuss (+ eko, rymd) -> perf 0 -> monitor -> master
+   pads, loopar, ackord (+ eget eko, egen rymd) -> perf 1 ----------> master
+   Rösten och musiken delar aldrig effekter: i tyst läge är monitorn stängd
+   och då finns ingen väg från mikrofonen till högtalaren. */
+
+import { makeKit, chop, trimSingle, STYLES, makeBeat, ROLES, ROLE_LABELS, PAD_COUNT } from './sampler.js';
+
+const KEY = 'klanglabbet2';
+const KIT_SR = 48000;
+const STEPS = 16;
+const VOICE_FX = ['harm', 'robot', 'body', 'dirt', 'sway', 'pump'];
+const ECHO_BEATS = [0.25, 0.5, 0.75, 1];
+const PAD_SPACE = ['echo', 'room', 'hall'];
+const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'];
+const SCALE = { minor: [0, 2, 3, 5, 7, 8, 10], major: [0, 2, 4, 5, 7, 9, 11] };
+const DEGREES = { minor: [0, 2, 3, 4, 5, 6], major: [0, 1, 2, 3, 4, 5] };   // utan den förminskade
+const GAIN = { voice: 1.5, beat: 0.4, loops: 1, chords: 0.7 };
+const MAX_SAMPLE = 8;
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, Number.isFinite(+v) ? +v : a));
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+const isPad = (i) => Number.isInteger(i) && i >= 0 && i < PAD_COUNT;
+const isLoop = (i) => Number.isInteger(i) && i >= 0 && i < 4;
+const scaleOf = () => (S.mode === 'major' ? 'major' : 'minor');
+
+/* ---------- Händelser och tillstånd ---------- */
+
+const listeners = {};
+function emit(name, data) {
+  for (const fn of [...(listeners[name] || [])]) {
+    try { fn(data); } catch (e) { console.error(e); }
+  }
+}
+function fail(code, message) { emit('error', { code, message }); return false; }
+
+const padFx = () => ({
+  tone: { on: false, amt: 0.5, type: 0 }, filter: { on: false, amt: 0.5, type: 0 },
+  space: { on: false, amt: 0.4, type: 0 }, power: { on: false, amt: 0.5, type: 0 },
+});
+const newPad = (i) => ({
+  name: ROLE_LABELS[ROLES[i]] || ROLE_LABELS[i] || ROLES[i], role: ROLES[i], user: false,
+  vol: 1, start: 0, end: 1, rev: false, fx: padFx(),
+});
+const emptyPattern = () => Array.from({ length: PAD_COUNT }, () => new Array(STEPS).fill(0));
+
+const S = {
+  tune: 0.8, key: 9, mode: 'minor',
+  fx: {
+    harm: { on: true, amt: 0.4, type: 2 }, robot: { on: false, amt: 0.7, type: 0 },
+    body: { on: false, amt: 0.7, type: 0 }, dirt: { on: false, amt: 0.45, type: 0 },
+    sway: { on: false, amt: 0.5, type: 0 }, pump: { on: false, amt: 0.7, type: 0 },
+    echo: { on: true, amt: 0.32, type: 2 }, space: { on: true, amt: 0.32, type: 1 },
+  },
+  bpm: 140, swing: 0, playing: false, mic: 'off', recording: false, sampling: null, findingKey: false,
+  levels: { voice: 1, beat: 1, loops: 1, chords: 1 },
+  pads: Array.from({ length: PAD_COUNT }, (_, i) => newPad(i)),
+  pattern: emptyPattern(), style: null, liveRec: false,
+  loops: [0, 1, 2, 3].map(() => ({ state: 'empty', vol: 0.9 })), loopBars: 2,
+  chord: { sound: { on: true, amt: 0.5, type: 0 }, space: { on: true, amt: 0.35, type: 1 } },
+};
+let autoPattern = true;        // mönstret är maskinens eget, får bytas ut efter sampling
+
+let saveTimer = 0, changeQueued = false;
+function changed(save = true) {
+  if (save && !saveTimer) saveTimer = setTimeout(() => { saveTimer = 0; saveSettings(); }, 400);
+  if (changeQueued) return;
+  changeQueued = true;
+  queueMicrotask(() => { changeQueued = false; emit('change', S); });
+}
+
+/* ---------- Lagring ---------- */
+
+const userData = new Array(PAD_COUNT).fill(null);       // {data, sr}
+const padTouched = new Array(PAD_COUNT).fill(false);
+
+function saveSettings() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({
+      tune: S.tune, key: S.key, mode: S.mode, fx: S.fx, bpm: S.bpm, swing: S.swing, levels: S.levels,
+      pads: S.pads, pattern: S.pattern, style: S.style, autoPattern, loopBars: S.loopBars, chord: S.chord,
+    }));
+  } catch { /* privat läge eller fullt: då sparas inget */ }
+}
+function mergeFx(target, src, maxType = 3) {
+  if (!src || typeof src !== 'object') return;
+  if ('on' in src) target.on = !!src.on;
+  if ('amt' in src) target.amt = clamp(src.amt, 0, 1);
+  if ('type' in src) target.type = Math.round(clamp(src.type, 0, maxType));
+}
+function mergePad(p, o) {
+  if (typeof o.name === 'string') p.name = o.name.slice(0, 40);
+  if (ROLES.includes(o.role)) p.role = o.role;
+  if ('vol' in o) p.vol = clamp(o.vol, 0, 1.2);
+  if ('start' in o) p.start = clamp(o.start, 0, 0.98);
+  if ('end' in o) p.end = clamp(o.end, 0.02, 1);
+  if (p.end < p.start + 0.02) { if ('start' in o) p.start = Math.max(0, p.end - 0.02); else p.end = Math.min(1, p.start + 0.02); }
+  if ('rev' in o) p.rev = !!o.rev;
+  if (o.fx && typeof o.fx === 'object') for (const id in p.fx) mergeFx(p.fx[id], o.fx[id], 2);
+}
+function loadSettings() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(KEY)); } catch { /* trasigt eller spärrat */ }
+  if (!d || typeof d !== 'object') return false;
+  if ('tune' in d) S.tune = clamp(d.tune, 0, 1);
+  if (Number.isInteger(d.key)) S.key = clamp(d.key, 0, 11);
+  if (['minor', 'major', 'all'].includes(d.mode)) S.mode = d.mode;
+  for (const id in S.fx) mergeFx(S.fx[id], d.fx && d.fx[id]);
+  if (d.bpm) S.bpm = clamp(d.bpm, 60, 200);
+  S.swing = clamp(d.swing, 0, 0.6);
+  for (const n in S.levels) if (d.levels && typeof d.levels === 'object' && n in d.levels) S.levels[n] = clamp(d.levels[n], 0, 1.5);
+  // Klangen på egna pads läggs på först när ljudet har hämtats ur databasen
+  if (Array.isArray(d.pads)) d.pads.slice(0, PAD_COUNT).forEach((o, i) => { if (o && !o.user) mergePad(S.pads[i], o); });
+  if ([1, 2, 4].includes(d.loopBars)) S.loopBars = d.loopBars;
+  for (const id in S.chord) mergeFx(S.chord[id], d.chord && d.chord[id], id === 'space' ? 2 : 3);
+  if (STYLES.some((s) => s.id === d.style)) S.style = d.style;
+  let ok = false;
+  if (Array.isArray(d.pattern) && d.pattern.length === PAD_COUNT) {
+    S.pattern = d.pattern.map((r) => Array.from({ length: STEPS }, (_, k) => clamp(r && r[k], 0, 1)));
+    autoPattern = d.autoPattern !== false;
+    ok = true;
+  }
+  return ok;
+}
+
+let dbPromise = null;
+function db() {
+  if (!dbPromise) {
+    dbPromise = new Promise((res) => {
+      try {
+        const r = indexedDB.open(KEY, 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('pads');
+        r.onsuccess = () => {
+          const d = r.result;
+          d.onclose = () => { dbPromise = null; };
+          d.onversionchange = () => { d.close(); dbPromise = null; };
+          res(d);
+        };
+        r.onerror = r.onblocked = () => { dbPromise = null; res(null); };
+      } catch { res(null); }
+    });
+  }
+  return dbPromise;
+}
+async function dbPut(i, again) {
+  const d = await db(); if (!d) return;
+  try {
+    const st = d.transaction('pads', 'readwrite').objectStore('pads'), u = userData[i];
+    if (u) st.put({ data: u.data, sr: u.sr, pad: clone(S.pads[i]) }, i); else st.delete(i);
+  } catch {                                                  // iOS kan stänga databasen i bakgrunden
+    dbPromise = null;
+    if (!again) return dbPut(i, true);
+  }
+}
+async function loadPads() {
+  const d = await db(); if (!d) return;
+  await new Promise((res) => {
+    try {
+      const rq = d.transaction('pads').objectStore('pads').openCursor();
+      rq.onerror = res;
+      rq.onsuccess = () => {
+        const c = rq.result;
+        if (!c) return res();
+        const i = c.key, v = c.value;
+        if (isPad(i) && !padTouched[i] && v && v.data && v.data.length) {
+          userData[i] = { data: v.data, sr: v.sr || KIT_SR };
+          mergePad(S.pads[i], v.pad || {});
+          S.pads[i].user = true;
+        }
+        c.continue();
+      };
+    } catch { res(); }
+  });
+  changed(false);
+}
+
+let kitCache = null;
+function kit() {
+  if (!kitCache) kitCache = makeKit(KIT_SR);
+  return kitCache;
+}
+const padSource = (i) => userData[i] || { data: kit()[i].data, sr: KIT_SR };
+
+/* ---------- Ljudgraf ---------- */
+
+let ctx = null, sr = 48000, ready = false, initPromise = null;
+let N = null;                  // alla fasta noder
+let lat = 0.03;                // utvägens fördröjning, utjämnad
+
+const now = () => ctx.currentTime;
+function to(param, v, tau = 0.02, t = ctx.currentTime) {
+  param.cancelScheduledValues(t);
+  param.setTargetAtTime(v, t, tau);
+}
+function gain(v = 1, ...dest) {
+  const g = ctx.createGain(); g.gain.value = v;
+  dest.forEach((d) => g.connect(d));
+  return g;
+}
+function filter(type, f, q = 0.7, dest) {
+  const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q;
+  if (dest) b.connect(dest);
+  return b;
+}
+function panner(p, dest) {
+  const n = ctx.createStereoPanner(); n.pan.value = p; n.connect(dest);
+  return n;
+}
+
+/* Begränsare: kompressor och sedan ett mjukt tak, så att det aldrig sprakar */
+function limiter(dest) {
+  const inp = gain(0.9), c = ctx.createDynamicsCompressor();
+  c.threshold.value = -9; c.knee.value = 6; c.ratio.value = 14; c.attack.value = 0.002; c.release.value = 0.14;
+  const half = gain(0.36), sh = ctx.createWaveShaper(), n = 4097, cv = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1) * 2 - 1) * 2, a = Math.abs(x);
+    cv[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.26 * Math.tanh((a - 0.7) / 0.26));
+  }
+  sh.curve = cv;
+  inp.connect(c); c.connect(half); half.connect(sh); sh.connect(dest);
+  return inp;
+}
+
+const irs = {};
+function impulse(kind) {
+  if (irs[kind]) return irs[kind];
+  const [dur, pre, bright, dark, early] = {
+    room: [0.55, 0.004, 9000, 2500, 0.9], hall: [2.3, 0.018, 8000, 1500, 0.5], cathedral: [4.6, 0.035, 6500, 900, 0.25],
+  }[kind];
+  const len = Math.floor(sr * (dur + pre)), p0 = Math.floor(sr * pre), b = ctx.createBuffer(2, len, sr);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c), soft = kind === 'room' ? 0.002 : 0.012;
+    let y = 0, a = 0;
+    for (let i = p0; i < len; i++) {
+      const t = (i - p0) / sr, x = t / dur;
+      if ((i & 63) === 0 || i === p0) a = 1 - Math.exp(-2 * Math.PI * bright * Math.pow(dark / bright, Math.sqrt(x)) / sr);
+      y += (Math.random() * 2 - 1 - y) * a;
+      d[i] = y * Math.exp(-6.9 * x) * (1 - Math.exp(-t / soft)) * (1 - Math.max(0, x - 0.9) * 10);
+    }
+    for (let k = 0; k < 7; k++) {
+      const at = p0 + Math.floor(sr * (0.003 + 0.011 * k * (0.8 + 0.4 * Math.random())) * (kind === 'room' ? 0.7 : 1.8));
+      if (at < len) d[at] += (Math.random() < 0.5 ? -1 : 1) * early * Math.pow(0.75, k);
+    }
+  }
+  return (irs[kind] = b);
+}
+
+/* Ett effektställ: pingpongeko i takt och rum som skapas först när de behövs */
+class Rack {
+  constructor(outs) {
+    this.out = gain(1, ...outs); this.buses = {}; this.beats = 0.75; this.fbWant = 0.42;
+    const e = this.buses.echo = gain(1), hp = filter('highpass', 220), lp = filter('lowpass', 3800);
+    this.dl = ctx.createDelay(3); this.dr = ctx.createDelay(3); this.fb = gain(this.fbWant);
+    const mono = gain(1); mono.channelCount = 1; mono.channelCountMode = 'explicit';
+    e.connect(mono); mono.connect(hp); hp.connect(lp); lp.connect(this.dl);
+    this.dl.connect(panner(-0.75, this.out)); this.dl.connect(this.dr);
+    this.dr.connect(panner(0.75, this.out)); this.dr.connect(this.fb); this.fb.connect(hp);
+    this.time(true);
+  }
+  bus(kind) {
+    if (!this.buses[kind]) {
+      const g = this.buses[kind] = gain(1), hp = filter('highpass', kind === 'room' ? 120 : 260);
+      const c = ctx.createConvolver(); c.buffer = impulse(kind);
+      g.connect(hp); hp.connect(c); c.connect(gain(kind === 'room' ? 1.1 : 1.5, this.out));
+    }
+    return this.buses[kind];
+  }
+  time(now0) {
+    const t = clamp(this.beats * T.spb / sr, 0.02, 2.9);
+    for (const d of [this.dl, this.dr]) if (now0) d.delayTime.value = t; else to(d.delayTime, t, 0.05);
+  }
+  feedback(v) { this.fbWant = v; if (!this.throwing) to(this.fb.gain, v, 0.05); }
+  hold(on) {
+    this.throwing = on; const t = now();
+    if (on) to(this.fb.gain, 0.8, 0.02);
+    else { to(this.fb.gain, 0.66, 0.3); this.fb.gain.setTargetAtTime(this.fbWant, t + 1.6, 0.7); }
+  }
+}
+
+function session(type) {
+  try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* saknas utanför Safari */ }
+}
+let probing = false;
+function wake() {
+  if (!ctx || ctx.state === 'closed') return;
+  if (ctx.state !== 'running') { ctx.resume().catch(() => {}); return; }
+  if (probing) return;
+  // Safari kan säga 'running' fast klockan står still efter låst skärm (WebKit 263627)
+  probing = true; const t = ctx.currentTime;
+  setTimeout(() => {
+    probing = false;
+    if (!document.hidden && ctx.state === 'running' && ctx.currentTime === t) ctx.suspend().then(() => ctx.resume()).catch(() => {});
+  }, 300);
+}
+
+function init() {
+  if (initPromise) { wake(); return initPromise; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || !window.AudioWorkletNode) {
+    return Promise.resolve(fail('noWorklet', 'Webbläsaren är för gammal för ljudmotorn. Uppdatera den, eller prova Safari eller Chrome.'));
+  }
+  // Kontexten måste skapas och väckas direkt i tryckningen, före första await
+  session('playback');
+  try { ctx = ctx || new AC({ latencyHint: 'interactive' }); } catch { return Promise.resolve(fail('noAudio', 'Ljudet gick inte att starta. Ladda om sidan och försök igen.')); }
+  if (!ctx.audioWorklet) {
+    return Promise.resolve(fail('noWorklet', 'Ljudmotorn kräver en säker sida (https) och en ny webbläsare.'));
+  }
+  const woke = ctx.resume().catch(() => {});
+  initPromise = (async () => {
+    try {
+      await ctx.audioWorklet.addModule(new URL('./dsp.js', import.meta.url).href);
+      build();
+      kit();                                                 // synta trummorna nu, inte mitt i första slaget
+    } catch (e) {
+      console.error(e);
+      initPromise = null;
+      return fail('loadFailed', 'Ljudmotorn kunde inte laddas. Kontrollera nätet och försök igen.');
+    }
+    await Promise.race([woke, new Promise((r) => setTimeout(r, 600))]);
+    return true;
+  })();
+  return initPromise;
+}
+
+function build() {
+  sr = ctx.sampleRate;
+  T.stepF = stepFrames(S.bpm); T.spb = T.stepF * 4;
+  const wk = (name, i, outs) => new AudioWorkletNode(ctx, name, {
+    numberOfInputs: i, numberOfOutputs: outs.length, outputChannelCount: outs, channelCount: 2, channelInterpretation: 'speakers',
+  });
+  const n = N = {};
+  n.voice = wk('voice', 1, [2, 1]); n.perf = wk('perf', 2, [2, 2]);
+  n.looper = wk('looper', 1, [2]); n.tap = wk('tap', 1, [1]);
+  for (const k of ['voice', 'perf', 'looper', 'tap']) {
+    n[k].onprocessorerror = () => fail('dsp', 'Ljudmotorn stannade. Ladda om sidan.');
+  }
+
+  n.master = gain(1, limiter(ctx.destination));
+  n.monitor = gain(0, n.master);
+  n.take = gain(1);
+  n.perf.connect(n.monitor, 0); n.perf.connect(n.master, 1);
+  n.perf.connect(n.take, 0); n.perf.connect(n.take, 1);
+  n.sink = gain(0, ctx.destination); n.tap.connect(n.sink);
+
+  // Röst
+  n.voiceIn = gain(1, n.voice);
+  n.voiceBus = gain(GAIN.voice * S.levels.voice);
+  const pres = filter('peaking', 3200, 0.8); pres.gain.value = 4;    // lyfter texten framför beatet
+  n.voiceBus.connect(pres); pres.connect(n.perf, 0, 0);
+  n.voice.connect(n.voiceBus, 0);
+  n.voiceRack = new Rack([n.voiceBus]);
+  n.echoSend = gain(0, n.voiceRack.bus('echo')); n.voice.connect(n.echoSend, 0);
+  n.spaceSend = {}; n.shimmer = null;
+
+  // Musik
+  n.music = gain(1); n.music.connect(n.perf, 0, 1);
+  n.looper.connect(n.loopLevel = gain(GAIN.loops * S.levels.loops, n.music));
+  n.seqRack = new Rack([n.music]);
+  n.throwSend = gain(0, n.seqRack.bus('echo'));
+  n.loopLevel.connect(n.throwSend);
+
+  // Looperns ingång: handspelat fördröjs lika mycket som rösten är sen
+  n.voiceLate = ctx.createDelay(1); n.voiceLate.delayTime.value = 0;
+  n.handLate = ctx.createDelay(1); n.handLate.delayTime.value = 0.05;
+  n.perf.connect(n.voiceLate, 0); n.voiceLate.connect(n.looper); n.handLate.connect(n.looper);
+  n.liveRack = new Rack([n.music, n.handLate]);
+
+  n.padSeq = gain(GAIN.beat * S.levels.beat, n.music, n.throwSend);
+  n.padLive = gain(GAIN.beat * S.levels.beat, n.music, n.throwSend, n.handLate);
+  n.padSends = {};
+  n.chordPump = gain(1);
+  n.chords = gain(GAIN.chords * S.levels.chords, n.music, n.throwSend, n.handLate);
+  n.chordPump.connect(n.chords);
+  n.chordEcho = gain(0, n.liveRack.bus('echo')); n.chords.connect(n.chordEcho);
+  n.chordHall = null;
+  n.click = gain(0.35, n.master);
+
+  n.voice.port.onmessage = onPitch;
+  n.looper.port.onmessage = ({ data }) => { if (data && 'done' in data) { recDone(data.done); if (data.peak < 0.004) emit('loopSilent', data.done); } };
+  n.tap.port.onmessage = ({ data }) => onTap(data);
+
+  ready = true;
+  sendVoice(); sendTransport(); applyEcho(); applySpace(); applyChordSpace();
+  setInterval(tick, 25);
+  const poke = () => { if (!document.hidden) wake(); };
+  for (const ev of ['pointerdown', 'touchend', 'keydown']) document.addEventListener(ev, poke, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', poke);
+}
+
+/* ---------- Röst ---------- */
+
+function sendVoice() {
+  if (!ready) return;
+  const m = { tune: S.tune, key: S.key, mode: S.mode, shimmer: S.fx.space.on && S.fx.space.type === 3 ? 1 : 0 };
+  for (const id of VOICE_FX) { m[id] = S.fx[id].on ? S.fx[id].amt : 0; m[id + 'C'] = S.fx[id].type; }
+  N.voice.port.postMessage(m);
+}
+function applyEcho() {
+  if (!ready) return;
+  const f = S.fx.echo, r = N.voiceRack, beats = ECHO_BEATS[f.type];
+  if (r.beats !== beats) { r.beats = beats; r.time(); }
+  r.feedback(0.2 + f.amt * 0.4);
+  if (!throwing.echo) to(N.echoSend.gain, f.on ? f.amt * 0.55 : 0, 0.03);
+}
+function applySpace() {
+  if (!ready) return;
+  const f = S.fx.space, want = ['room', 'hall', 'cathedral', 'cathedral'][f.type], v = f.on ? f.amt * [0.9, 0.55, 0.38, 0.3][f.type] : 0;
+  if (v && !N.spaceSend[want]) {
+    N.spaceSend[want] = gain(0, N.voiceRack.bus(want)); N.voice.connect(N.spaceSend[want], 0);
+  }
+  for (const k in N.spaceSend) to(N.spaceSend[k].gain, k === want ? v : 0, 0.03);
+  if (v && f.type === 3 && !N.shimmer) { N.shimmer = gain(0, N.voiceRack.bus('cathedral')); N.voice.connect(N.shimmer, 1); }
+  if (N.shimmer) to(N.shimmer.gain, f.type === 3 ? v * 1.6 : 0, 0.05);
+}
+
+let pitchIdle = true;
+function onPitch({ data }) {
+  if (finding) { if (data.in !== null && data.level > 0.01) finding.push([data.in, data.level]); }
+  const live = S.mic !== 'off' || S.findingKey;
+  if (!live && pitchIdle) return;
+  pitchIdle = !live;
+  emit('pitch', live ? data : { in: null, out: null, level: 0 });
+}
+
+/* ---------- Mikrofon ---------- */
+
+const mic = { stream: null, src: null, gate: null, opening: null, users: new Set() };
+let micToken = 0;
+
+function micError(e) {
+  const n = e && e.name;
+  if (n === 'NotAllowedError' || n === 'SecurityError') return fail('micDenied', 'Mikrofonen är blockerad. Tillåt den i webbläsarens inställningar för sidan och försök igen.');
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return fail('noMic', 'Hittar ingen mikrofon. Koppla in en, eller prova demosångaren.');
+  if (n === 'NotReadableError' || n === 'AbortError') return fail('micBusy', 'Mikrofonen används av en annan app. Stäng den och försök igen.');
+  return fail('mic', 'Mikrofonen gick inte att starta. Försök igen.');
+}
+
+/* Åker hörlurarna ur ska rösten aldrig hamna i högtalaren */
+let devices = null;
+const deviceIds = async () => {
+  try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind !== 'videoinput').map((d) => d.kind + d.deviceId); } catch { return null; }
+};
+navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
+  const d = await deviceIds(), gone = devices && d && devices.some((x) => !d.includes(x));
+  devices = d;
+  if (!gone || S.mic !== 'live') return;
+  monitor(false); S.mic = 'silent'; changed(false);
+  fail('unplugged', 'En ljudenhet kopplades ur. Rösten är tyst i högtalaren nu.');
+});
+
+/* Flera kan behöva micken samtidigt (sång, sampling, tonartssökning) */
+async function openMic(user) {
+  if (!(await init())) return false;
+  mic.users.add(user);
+  if (mic.stream) return true;
+  if (!mic.opening) {
+    mic.opening = (async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return fail('noMic', 'Webbläsaren ger ingen tillgång till mikrofon. Öppna sidan via https i Safari eller Chrome.');
+      }
+      session('play-and-record');
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 1 } },
+        });
+      } catch (e) { session('playback'); return micError(e); }
+      wake();
+      if (!mic.users.size) { stream.getTracks().forEach((t) => t.stop()); session('playback'); return false; }
+      mic.stream = stream;
+      mic.src = ctx.createMediaStreamSource(stream);
+      mic.gate = gain(0, N.voiceIn);
+      mic.src.connect(mic.gate); mic.src.connect(N.tap);
+      deviceIds().then((d) => { devices = d; });
+      stream.getAudioTracks()[0].onended = () => {
+        if (mic.stream !== stream) return;
+        mic.users.clear(); closeMic();
+        if (rec) sampleStop().then((r) => emit('sampleEnd', r));
+        if (S.mic === 'live' || S.mic === 'silent') { S.mic = 'off'; changed(false); }
+        fail('micLost', 'Mikrofonen kopplades bort. Slå på den igen.');
+      };
+      return true;
+    })().finally(() => { mic.opening = null; });
+  }
+  const ok = await mic.opening;
+  if (!ok) mic.users.delete(user);
+  return ok && mic.users.has(user);
+}
+function closeMic(user) {
+  if (user) mic.users.delete(user);
+  if (mic.users.size || !mic.stream) return;
+  mic.stream.getTracks().forEach((t) => { t.onended = null; t.stop(); });
+  mic.src.disconnect(); mic.gate.disconnect();
+  mic.stream = mic.src = mic.gate = null;
+  session('playback');
+}
+function monitor(on) {
+  const g = N.monitor.gain, t = now();
+  to(g, on ? 1 : 0, 0.008);
+  if (!on) g.setValueAtTime(0, t + 0.08);
+}
+
+async function micOn(live) {
+  const token = ++micToken;
+  if (!(await openMic('voice')) || token !== micToken) {
+    if (token === micToken && S.mic !== 'demo' && S.mic !== 'off') { S.mic = 'off'; changed(false); }
+    return false;
+  }
+  stopDemo();
+  monitor(!!live);
+  // Vänta tills monitorn säkert är stängd innan micken släpps in
+  to(mic.gate.gain, 1, 0.01, now() + (live ? 0 : 0.1));
+  N.voiceLate.delayTime.value = 0;
+  S.mic = live ? 'live' : 'silent';
+  changed(false);
+  return true;
+}
+function micOff() {
+  micToken++;
+  stopDemo();
+  if (mic.gate && !S.findingKey) to(mic.gate.gain, 0, 0.005);
+  closeMic('voice');
+  if (S.mic !== 'off') { S.mic = 'off'; changed(false); }
+}
+
+/* ---------- Demosångare: en syntad röst som sjunger lite surt ---------- */
+
+const demo = { src: null, g: null, cache: null, key: '', timer: 0 };
+const VOWELS = {
+  a: [[730, 1], [1150, 0.55], [2600, 0.22], [3500, 0.12]], o: [[430, 1], [820, 0.5], [2500, 0.12], [3400, 0.07]],
+  e: [[480, 1], [1850, 0.4], [2550, 0.25], [3500, 0.12]], i: [[310, 1], [2150, 0.35], [2950, 0.28], [3600, 0.14]],
+  u: [[330, 1], [700, 0.4], [2300, 0.08], [3300, 0.05]],
+};
+// [slag, längd, steg i skalan, vokal] över fyra takter
+const TUNE = [
+  [0, .5, 4, 'a'], [.5, .5, 4, 'e'], [1, .75, 5, 'a'], [1.75, .25, 4, 'i'], [2, 1.5, 2, 'o'],
+  [4, .5, 2, 'e'], [4.5, .5, 3, 'a'], [5, .5, 4, 'o'], [5.5, .5, 3, 'i'], [6, 1.6, 1, 'a'],
+  [8, .5, 4, 'a'], [8.5, .5, 4, 'e'], [9, .5, 6, 'a'], [9.5, .5, 7, 'i'], [10, 1.5, 6, 'o'],
+  [12, .33, 4, 'e'], [12.33, .33, 3, 'a'], [12.66, .34, 2, 'e'], [13, .5, 1, 'u'], [13.5, 2, 0, 'a'],
+];
+function renderDemo() {
+  const id = [S.key, scaleOf(), T.stepF, sr].join();
+  if (demo.key === id) return demo.cache;
+  const len = T.spb * 16, b = ctx.createBuffer(1, len, sr), out = b.getChannelData(0);
+  const sc = SCALE[scaleOf()], root = 45 + ((S.key + 3) % 12);      // A2 till G#3
+  const st = [0, 1, 2, 3].map(() => ({ z1: 0, z2: 0, f: 600, g: 0, b0: 0, a1: 0, a2: 0 }));
+  let ph = 0, tilt = 0, prev = root, peak = 0;
+  TUNE.forEach(([at, dur, deg, vow], k) => {
+    const note = root + (root < 51 ? 12 : 0) + sc[deg % 7] + 12 * Math.floor(deg / 7);
+    const off = Math.sin(k * 7.3) * 0.38, s0 = Math.floor(at * T.spb), L = Math.floor(dur * T.spb * 0.94);
+    const glide = k && at - TUNE[k - 1][0] <= 1 ? prev - note : -1.6;
+    for (let i = 0; i < L && s0 + i < len; i++) {
+      const t = i / sr;
+      if ((i & 31) === 0) {
+        VOWELS[vow].forEach(([f, g], j) => {
+          const q = st[j]; q.f += (f - q.f) * 0.06; q.g += (g - q.g) * 0.06;
+          const w = 2 * Math.PI * q.f / sr, al = Math.sin(w) / (2 * (5 + j * 3)), a0 = 1 + al;
+          q.b0 = al / a0; q.a1 = -2 * Math.cos(w) / a0; q.a2 = (1 - al) / a0;
+        });
+      }
+      const m = note + off + glide * Math.exp(-t / 0.05) + 0.3 * Math.min(1, Math.max(0, t - 0.22) * 4) * Math.sin(2 * Math.PI * 5.4 * t);
+      const dt = hz(m) / sr; ph += dt; if (ph >= 1) ph -= 1;
+      let v = 2 * ph - 1;
+      if (ph < dt) { const u = ph / dt; v -= u + u - u * u - 1; } else if (ph > 1 - dt) { const u = (ph - 1) / dt; v -= u * u + u + u + 1; }
+      tilt += (v - tilt) * 0.25;
+      const env = Math.min(1, t / 0.025, (L - i) / sr / 0.05);
+      const x = tilt * env + (Math.random() * 2 - 1) * (0.02 * env + (k % 3 === 0 && t < 0.035 ? 0.25 : 0));
+      let y = x * 0.08;
+      for (const q of st) {
+        const z = q.b0 * x + q.z1; q.z1 = -q.a1 * z + q.z2; q.z2 = -q.b0 * x - q.a2 * z; y += z * q.g;
+      }
+      out[s0 + i] = y; peak = Math.max(peak, Math.abs(y));
+    }
+    prev = note + off;
+  });
+  for (let i = 0; i < len; i++) out[i] *= 0.5 / (peak || 1);
+  demo.key = id; demo.cache = b;
+  return b;
+}
+function startDemo() {
+  const buf = renderDemo();
+  killDemo();
+  const s = ctx.createBufferSource(), g = gain(0, N.voiceIn);
+  s.buffer = buf; s.loop = true; s.connect(g);
+  const t = now() + 0.02;
+  if (S.playing && T.start / sr > t) s.start(T.start / sr);
+  else s.start(t, S.playing ? ((t * sr - T.start) % buf.length) / sr : 0);
+  g.gain.setTargetAtTime(1, t, 0.01);
+  s.onended = () => { s.disconnect(); g.disconnect(); };
+  demo.src = s; demo.g = g;
+}
+function killDemo() {
+  if (!demo.src) return;
+  to(demo.g.gain, 0, 0.01); demo.src.stop(now() + 0.08);
+  demo.src = null;
+}
+function stopDemo() { clearTimeout(demo.timer); if (ready) killDemo(); }
+function refreshDemo(ms = 180) {
+  if (S.mic !== 'demo') return;
+  clearTimeout(demo.timer);
+  if (ms) demo.timer = setTimeout(() => { if (S.mic === 'demo') startDemo(); }, ms); else startDemo();
+}
+async function demoOn() {
+  const token = ++micToken;
+  if (!(await init()) || token !== micToken) return false;
+  if (S.mic === 'demo') return true;
+  if (mic.gate) to(mic.gate.gain, 0, 0.005);
+  closeMic('voice');
+  monitor(true);
+  S.mic = 'demo';
+  startDemo();
+  changed(false);
+  return true;
+}
+
+/* ---------- Transport och sequencer ---------- */
+
+const stepFrames = (bpm) => Math.round(sr * 60 / bpm / 4);
+const T = { start: 0, stepF: 9000, spb: 36000, next: 0, gen: 0, count: false, skip: null };
+T.stepF = stepFrames(S.bpm); T.spb = T.stepF * 4;
+
+const barF = () => T.spb * 4;
+const patternEmpty = () => S.pattern.every((r) => r.every((v) => !v));
+const frameNow = () => now() * sr;
+const heardFrame = () => (now() - lat) * sr;
+
+function measureLatency() {
+  const o = ctx.outputLatency, v = clamp((ctx.baseLatency || 0.005) + (o > 0 ? o : 0.02), 0, 0.45);
+  lat += (v - lat) * 0.1;
+  return lat;
+}
+function sendTransport() {
+  if (!ready) return;
+  N.voice.port.postMessage({ start: T.start, spb: T.spb });
+  if (S.playing) N.looper.port.postMessage({ type: 'transport', start: T.start });
+}
+/* Kör fn när ljudet vid tiden t faktiskt hörs, om transporten inte hunnit stoppas */
+function whenHeard(t, fn) {
+  const gen = T.gen;
+  setTimeout(() => { if (gen === T.gen) fn(); }, Math.max(0, (t + lat - now()) * 1000));
+}
+const clicks = new Set();
+function click(t, strong) {
+  const o = ctx.createOscillator(), g = gain(0, N.click);
+  o.type = 'triangle'; o.frequency.value = strong ? 1760 : 1175; o.connect(g);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.002); g.gain.setTargetAtTime(0, t + 0.012, 0.014);
+  o.start(t); o.stop(t + 0.12);
+  clicks.add(o);
+  o.onended = () => { clicks.delete(o); o.disconnect(); g.disconnect(); };
+}
+
+function start(countIn) {
+  if (S.playing) return;
+  if (S.sampling) return;
+  T.gen++;
+  const t0 = Math.ceil(frameNow() + sr * 0.09);
+  T.start = t0 + (countIn ? barF() : 0); T.next = 0; T.count = !!countIn; T.skip = null;
+  S.playing = true;
+  sendTransport();
+  if (countIn) {
+    for (let k = 0; k < 4; k++) {
+      const t = (t0 + k * T.spb) / sr;
+      click(t, k === 0);
+      whenHeard(t, () => emit('count', 4 - k));
+    }
+  }
+  pump.next = 0;
+  refreshDemo(0);
+  tick();
+  changed(false);
+}
+async function play() {
+  if (!(await init())) return false;
+  start(false);
+  return S.playing;
+}
+function stop() {
+  if (!S.playing) return;
+  S.playing = false; T.gen++; T.count = false;
+  const t = now();
+  for (const v of voices) if (v.seq && v.t > t) v.kill();
+  for (const o of clicks) o.stop();
+  for (const r of recQ.splice(0)) {
+    if (r.sent) N.looper.port.postMessage({ type: 'clear', i: r.i });
+    S.loops[r.i].state = 'empty';
+  }
+  N.looper.port.postMessage({ type: 'transport', start: null });   // loopern tonar ut själv
+  changed(false);
+}
+
+function tick() {
+  measureLatency();
+  const t = now(), look = document.hidden ? 1.3 : 0.12;
+  schedulePump(t + look);
+  if (!S.playing) return;
+  while ((T.start + T.next * T.stepF) / sr < t + look) {
+    const abs = T.next++, k = abs % STEPS;
+    const at = (T.start + abs * T.stepF + (k & 1 ? S.swing * 0.55 * T.stepF : 0)) / sr;
+    if (at < t - 0.02) continue;               // fliken sov: hoppa ikapp i stället för att rassla
+    for (let i = 0; i < PAD_COUNT; i++) {
+      const v = S.pattern[i][k];
+      if (!v || (T.skip && T.skip[i] === abs)) continue;
+      hit(i, v, at, true);
+      whenHeard(at, () => emit('pad', i));
+    }
+    if (k % 4 === 0 && recQ.length && patternEmpty()) click(at, k === 0);
+    whenHeard(at, () => emit('step', k));
+  }
+  if (T.count && heardFrame() >= T.start) T.count = false;
+  const h = heardFrame();
+  for (const r of recQ) {
+    const L = S.loops[r.i];
+    if (L.state === 'armed' && h >= r.at) { L.state = 'rec'; changed(false); }
+    if (L.state === 'rec' && h >= r.at + r.len) { L.state = 'play'; changed(false); }
+  }
+}
+
+function tempo(bpm) {
+  S.bpm = Math.round(clamp(bpm, 60, 200) * 10) / 10;
+  const old = T.stepF;
+  T.stepF = stepFrames(S.bpm); T.spb = T.stepF * 4;
+  if (!ready || old === T.stepF) return;
+  if (S.playing) T.start += T.next * (old - T.stepF);        // behåll platsen i takten
+  pump.next = 0;
+  sendTransport();
+  for (const r of [N.voiceRack, N.seqRack, N.liveRack]) r.time();
+  if (throwing.stutter !== undefined) N.perf.port.postMessage({ len: stutterLen(throwing.stutter) });
+  refreshDemo();
+}
+
+/* ---------- Padröster ---------- */
+
+const voices = new Set();
+const rendered = new Array(PAD_COUNT).fill(null);
+let subBuffer = null;
+
+/* Klipp, baklänges och kraft räknas in i ljudet en gång, sedan är uppspelningen gratis */
+function renderPad(i) {
+  const p = S.pads[i], src = padSource(i), pw = p.fx.power, dirty = pw.on && pw.type < 2 && pw.amt > 0;
+  const id = [p.start, p.end, p.rev, dirty ? pw.type + ':' + pw.amt.toFixed(2) : ''].join();
+  const c = rendered[i];
+  if (c && c.id === id && c.data === src.data) return c.buf;
+  const a = Math.floor(p.start * src.data.length), z = Math.max(a + 64, Math.floor(p.end * src.data.length));
+  const d = src.data.slice(a, z), n = d.length;
+  if (!n) return null;
+  if (p.rev) d.reverse();
+  if (dirty && pw.type === 0) {
+    const k = 1 + pw.amt * pw.amt * 18, out = 1 - pw.amt * 0.3, wet = Math.min(1, pw.amt * 4);
+    for (let j = 0; j < n; j++) d[j] = d[j] * (1 - wet) + Math.tanh(d[j] * k) / Math.tanh(Math.min(k, 3)) * out * wet;
+  } else if (dirty) {
+    const h = 1 + Math.round(pw.amt * 22 * src.sr / 48000), q = Math.pow(2, 8 - pw.amt * 5.5), wet = Math.min(1, pw.amt * 5);
+    let v = 0;
+    for (let j = 0; j < n; j++) { if (j % h === 0) v = Math.round(d[j] * q) / q; d[j] = d[j] * (1 - wet) + v * wet * 0.9; }
+  }
+  const f = Math.min(Math.floor(src.sr * 0.002), n >> 1), fi = a > 0 || p.rev ? f : 0;
+  for (let j = 0; j < fi; j++) d[j] *= j / fi;
+  for (let j = 0; j < f; j++) d[n - 1 - j] *= j / f;
+  const buf = ctx.createBuffer(1, n, src.sr);
+  buf.getChannelData(0).set(d);
+  rendered[i] = { id, data: src.data, buf };
+  return buf;
+}
+function sub() {
+  if (subBuffer) return subBuffer;
+  const n = Math.floor(sr * 0.55), b = subBuffer = ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr; ph += (48 + 95 * Math.exp(-t / 0.028)) / sr;
+    d[i] = Math.tanh(1.6 * Math.sin(2 * Math.PI * ph)) * Math.min(1, t / 0.002) * Math.exp(-t / 0.15) * (1 - i / n);
+  }
+  return b;
+}
+function padSend(kind, live) {
+  const id = kind + (live ? 'L' : 'S');
+  if (!N.padSends[id]) N.padSends[id] = gain(GAIN.beat * S.levels.beat, (live ? N.liveRack : N.seqRack).bus(kind));
+  return N.padSends[id];
+}
+/* De inbyggda tonade ljuden är i C och följer tonarten, närmaste vägen */
+function keyShift(p) {
+  if (p.user || (p.role !== 'bass' && p.role !== 'stab')) return 0;
+  return S.key > 6 ? S.key - 12 : S.key;
+}
+
+function hit(i, vel, t, seq) {
+  const p = S.pads[i], fx = p.fx, buf = renderPad(i);
+  if (!buf || !p.vol || !vel) return;
+  // Samma pad (och stängd hatt mot öppen) tystar det som redan ljuder
+  for (const v of voices) if (v.t <= t && (v.i === i || (p.role === 'hat' && v.role === 'openhat'))) v.choke(t);
+  if (voices.size > 40) voices.values().next().value.kill();
+
+  const semi = (fx.tone.on ? (fx.tone.amt - 0.5) * 24 : 0) + keyShift(p);
+  const src = ctx.createBufferSource(), env = gain(0), end = gain(1), nodes = [src, env, end];
+  src.buffer = buf; src.playbackRate.value = Math.pow(2, semi / 12);
+  const g = Math.pow(clamp(vel, 0, 1.2), 1.4) * p.vol;
+  env.gain.setValueAtTime(g, t);
+  if (fx.tone.on && fx.tone.type === 1) env.gain.setTargetAtTime(0, t + 0.07, 0.045);
+  if (fx.tone.on && fx.tone.type === 2) env.gain.setTargetAtTime(0, t + 0.045, 0.005);
+  src.connect(env);
+  let last = env;
+  if (fx.filter.on) {
+    const a = fx.filter.amt, f = filter('lowpass', 1000);
+    if (fx.filter.type === 0) { f.frequency.value = 16000 * Math.pow(0.0125, a); f.Q.value = 1 + a * 3; }
+    else if (fx.filter.type === 1) { f.type = 'highpass'; f.frequency.value = 60 * Math.pow(90, a); f.Q.value = 1 + a * 2; }
+    else {
+      const len = clamp(buf.duration / src.playbackRate.value, 0.12, 0.8), top = Math.min(200 * Math.pow(2, 2 + a * 4.5), sr * 0.4);
+      f.Q.value = 3 + a * 9;
+      f.frequency.setValueAtTime(160, t); f.frequency.exponentialRampToValueAtTime(top, t + len * 0.45);
+      f.frequency.exponentialRampToValueAtTime(220, t + len);
+    }
+    last.connect(f); last = f; nodes.push(f);
+  }
+  let extra = null;
+  if (fx.power.on && fx.power.type === 2 && fx.power.amt > 0) {
+    extra = ctx.createBufferSource(); extra.buffer = sub();
+    const sg = gain(fx.power.amt * 1.1 * g, end); extra.connect(sg); nodes.push(extra, sg);
+  }
+  last.connect(end);
+  end.connect(seq ? N.padSeq : N.padLive);
+  if (fx.space.on && fx.space.amt > 0) {
+    const s = gain(fx.space.amt * (fx.space.type === 0 ? 0.8 : 1), padSend(PAD_SPACE[fx.space.type], !seq));
+    end.connect(s); nodes.push(s);
+  }
+  let alive = extra ? 2 : 1;
+  const v = {
+    i, t, seq, role: p.role,
+    choke(at) { end.gain.setTargetAtTime(0, at, 0.004); src.stop(at + 0.05); if (extra) extra.stop(at + 0.05); },
+    kill() { v.choke(now()); },
+  };
+  const done = () => { if (--alive) return; voices.delete(v); nodes.forEach((n) => n.disconnect()); };
+  src.onended = done; if (extra) extra.onended = done;
+  src.start(t); if (extra) extra.start(t);
+  voices.add(v);
+}
+
+async function padHit(i, vel = 1) {
+  if (!isPad(i)) return;
+  if (!ready && !(await init())) return;
+  wake();
+  if (S.sampling) return;
+  hit(i, vel, now(), false);
+  emit('pad', i);
+  if (S.liveRec && S.playing) {
+    const abs = Math.round((heardFrame() - T.start) / T.stepF);
+    if (abs < 0) return;
+    S.pattern[i][abs % STEPS] = clamp(vel, 0.2, 1);
+    if (abs >= T.next) (T.skip = T.skip || {})[i] = abs;     // hörs redan: spela inte dubbelt
+    autoPattern = false;
+    changed();
+  }
+}
+
+/* ---------- Loopar ---------- */
+
+const recQ = [];               // inspelningar i tur och ordning, den första är aktuell
+
+function sendRec() {
+  const r = recQ[0];
+  if (!r || r.sent) return;
+  r.sent = true;
+  const late = clamp(lat + 0.016, 0, 0.6);
+  N.handLate.delayTime.value = late;
+  N.voiceLate.delayTime.value = S.mic === 'demo' ? lat + 0.01 : 0;  // demorösten är inte sen, den måste försenas
+  N.looper.port.postMessage({ type: 'rec', i: r.i, at: r.at, len: r.len, lat: Math.round(late * sr) });
+  N.looper.port.postMessage({ type: 'gain', i: r.i, v: S.loops[r.i].vol });
+}
+function recDone(i) {
+  const k = recQ.findIndex((r) => r.i === i && r.sent);
+  if (k < 0) return;
+  recQ.splice(k, 1);
+  if (S.loops[i].state === 'rec' || S.loops[i].state === 'armed') { S.loops[i].state = 'play'; changed(false); }
+  sendRec();
+}
+const loopGain = (i) => ready && N.looper.port.postMessage({ type: 'gain', i, v: S.loops[i].state === 'mute' ? 0 : S.loops[i].vol });
+
+async function loopTap(i) {
+  if (!isLoop(i) || !(await init()) || S.sampling) return;
+  const L = S.loops[i];
+  if (L.state === 'armed') return loopClear(i);
+  if (L.state === 'rec') return;
+  if (L.state === 'empty') {
+    const len = S.loopBars * barF();
+    let at;
+    if (!S.playing) { start(true); at = T.start; }
+    else if (recQ.length) { const r = recQ[recQ.length - 1]; at = r.at + r.len + barF(); }
+    else at = T.start + Math.max(0, Math.ceil((frameNow() + T.spb * 0.25 - T.start) / barF())) * barF();
+    L.state = 'armed'; L.bars = S.loopBars; L.len = len;
+    recQ.push({ i, at, len, sent: false });
+    sendRec();
+  } else {
+    if (!S.playing) { L.state = 'play'; loopGain(i); start(false); }
+    else { L.state = L.state === 'play' ? 'mute' : 'play'; loopGain(i); }
+  }
+  changed(false);
+}
+function loopClear(i) {
+  if (!isLoop(i)) return;
+  const k = recQ.findIndex((r) => r.i === i);
+  if (k >= 0) recQ.splice(k, 1);
+  if (ready) N.looper.port.postMessage({ type: 'clear', i });
+  S.loops[i].state = 'empty';
+  if (ready) sendRec();
+  changed(false);
+}
+
+/* ---------- Ackord ---------- */
+
+const pump = { next: 0, anchor: 0, on: false };
+let chord = null, lastNotes = null, organ = null;
+
+function chordInfo(i) {
+  const mode = scaleOf(), sc = SCALE[mode], d = DEGREES[mode][i];
+  const pcs = [0, 2, 4].map((k) => (S.key + sc[(d + k) % 7] + 12 * Math.floor((d + k) / 7)) % 12);
+  return { pcs, minor: (pcs[1] - pcs[0] + 12) % 12 === 3 };
+}
+/* Röstföring: ta den omvändning som ligger närmast förra ackordet */
+function voicing(pcs) {
+  let best = null, cost = 1e9;
+  for (let low = 53; low <= 64; low++) {
+    const k = pcs.indexOf(low % 12);
+    if (k < 0) continue;
+    const n = [low];
+    for (let j = 1; j < 3; j++) { const pc = pcs[(k + j) % 3]; let m = n[j - 1] + 1; while (m % 12 !== pc) m++; n.push(m); }
+    const c = lastNotes ? n.reduce((s, m, j) => s + Math.abs(m - lastNotes[j]), 0) + Math.abs(n[1] - 62) * 0.2 : Math.abs(n[1] - 62);
+    if (c < cost) { cost = c; best = n; }
+  }
+  return (lastNotes = best);
+}
+const chordCut = () => { const s = S.chord.sound; return 350 * Math.pow(2, (s.on ? s.amt : 0.5) * 5); };
+
+function startChord(i) {
+  if (chord) chord.release(0.05);
+  const { pcs } = chordInfo(i), notes = voicing(pcs), type = S.chord.sound.on ? S.chord.sound.type : 0;
+  let bass = 36 + pcs[0]; if (bass > 45) bass -= 12;
+  const t = now() + 0.005, env = gain(0, N.chordPump), f = filter('lowpass', chordCut(), 0.8, env);
+  const nodes = [env, f], oscs = [];
+  const osc = (wave, m, cents, level, pan, at = t) => {
+    const o = ctx.createOscillator(), g = gain(level), p = panner(pan, f);
+    if (typeof wave === 'string') o.type = wave; else o.setPeriodicWave(wave);
+    o.frequency.value = hz(m); o.detune.value = cents;
+    o.connect(g); g.connect(p); o.start(at);
+    oscs.push(o); nodes.push(o, g, p);
+  };
+  const cut = chordCut(), peak = Math.min(sr * 0.42, cut * 4);
+  let rel;
+  if (type === 0) {
+    notes.forEach((m, k) => { osc('sawtooth', m, -7, 0.1, -0.6 + k * 0.2); osc('sawtooth', m, 7, 0.1, 0.6 - k * 0.2); });
+    osc('triangle', notes[0] + 12, 3, 0.07, 0); osc('triangle', bass, 0, 0.26, 0);
+    f.frequency.setValueAtTime(cut * 0.45, t); f.frequency.setTargetAtTime(cut, t, 0.35);
+    env.gain.setTargetAtTime(1, t, 0.09); rel = 0.32;
+  } else if (type === 1) {
+    if (!organ) organ = ctx.createPeriodicWave(new Float32Array(9), new Float32Array([0, 1, 0.8, 0.45, 0.4, 0, 0.18, 0, 0.22]));
+    notes.forEach((m, k) => osc(organ, m, k - 1, 0.17, (k - 1) * 0.35));
+    osc(organ, bass, 0, 0.17, 0);
+    env.gain.setTargetAtTime(0.95, t, 0.008); rel = 0.05;
+  } else if (type === 2) {
+    [...notes, notes[0] + 12].forEach((m, k) => { osc('sawtooth', m, 4, 0.11, k * 0.4 - 0.6, t + k * 0.014); osc('square', m, -4, 0.06, 0.6 - k * 0.4, t + k * 0.014); });
+    osc('triangle', bass, 0, 0.28, 0);
+    f.Q.value = 2.5; f.frequency.setValueAtTime(peak, t); f.frequency.setTargetAtTime(cut * 0.35, t + 0.01, 0.12);
+    env.gain.setTargetAtTime(1.25, t, 0.004); env.gain.setTargetAtTime(0, t + 0.06, 0.38); rel = 0.12;
+  } else {
+    notes.forEach((m, k) => { osc('sawtooth', m, -13, 0.085, -0.7); osc('sawtooth', m, 2, 0.085, (k - 1) * 0.3); osc('sawtooth', m, 14, 0.085, 0.7); });
+    osc('square', bass, 0, 0.13, 0); osc('triangle', bass, 0, 0.14, 0);
+    f.Q.value = 1.6; f.frequency.setValueAtTime(cut * 0.6, t); f.frequency.setTargetAtTime(Math.min(peak, cut * 2), t, 0.03); f.frequency.setTargetAtTime(cut, t + 0.12, 0.2);
+    env.gain.setTargetAtTime(1, t, 0.012); rel = 0.09;
+  }
+  oscs[0].onended = () => nodes.forEach((n) => n.disconnect());
+  const c = chord = {
+    i, type, f,
+    release(tau = rel) {
+      const r = Math.max(now(), t + 0.02);
+      env.gain.setTargetAtTime(0, r, tau); if (type === 2) env.gain.setTargetAtTime(0, Math.max(r, t + 0.061), tau);
+      oscs.forEach((o) => o.stop(r + tau * 8 + 0.05));
+      if (chord === c) chord = null;
+    },
+  };
+  if (!S.playing) { pump.anchor = t * sr; pump.next = 0; }
+}
+const heldChords = new Set();
+async function chordOn(i) {
+  if (!Number.isInteger(i) || i < 0 || i > 5) return;
+  heldChords.add(i);
+  if (!ready && !(await init())) return;
+  if (!heldChords.has(i) || S.sampling) return;
+  wake(); startChord(i);
+}
+function chordOff(i) { heldChords.delete(i); if (chord && chord.i === i) chord.release(); }
+
+function applyChordSpace() {
+  if (!ready) return;
+  const f = S.chord.space, v = f.on ? f.amt : 0;
+  to(N.chordEcho.gain, f.type === 0 ? v * 0.8 : 0, 0.03);
+  if (v && f.type === 1 && !N.chordHall) { N.chordHall = gain(0, N.liveRack.bus('hall')); N.chords.connect(N.chordHall); }
+  if (N.chordHall) to(N.chordHall.gain, f.type === 1 ? v : 0, 0.03);
+  const on = f.type === 2 && v > 0;
+  if (pump.on && !on) to(N.chordPump.gain, 1, 0.03);
+  if (!pump.on && on) pump.next = 0;
+  pump.on = on;
+}
+function schedulePump(until) {
+  if (!pump.on) return;
+  const base = S.playing ? T.start : pump.anchor, spb = T.spb, g = N.chordPump.gain, a = S.chord.space.amt;
+  let k = Math.max(pump.next, Math.ceil((frameNow() - base) / spb));
+  for (; (base + k * spb) / sr < until; k++) {
+    const t = (base + k * spb) / sr;
+    g.setTargetAtTime(1 - a * 0.95, t, 0.006); g.setTargetAtTime(1, t + 0.05, spb / sr * 0.2);
+  }
+  pump.next = k;
+}
+
+/* ---------- Kast ---------- */
+
+const throwing = {};           // id -> arg medan det hålls inne
+const stutterLen = (arg) => T.spb / [2, 4, 8][Math.round(clamp(arg, 0, 2))];
+let perfMode = null;
+
+function throwOn(id, arg = 1) {
+  if (!['echo', 'stutter', 'tape', 'lift'].includes(id) || !ready) return;
+  const again = id in throwing;
+  throwing[id] = arg;
+  const port = N.perf.port;
+  if (id === 'stutter') { port.postMessage(again ? { len: stutterLen(arg) } : { len: stutterLen(arg), mode: perfMode = 'stutter' }); return; }
+  if (again) return;
+  if (id === 'tape') port.postMessage({ mode: perfMode = 'tape' });
+  if (id === 'lift') port.postMessage({ lift: 1 });
+  if (id === 'echo') {
+    to(N.echoSend.gain, 1, 0.01); to(N.throwSend.gain, 0.5, 0.01);
+    N.voiceRack.hold(true); N.seqRack.hold(true);
+  }
+}
+function throwOff(id) {
+  if (!(id in throwing)) return;
+  delete throwing[id];
+  if (id === perfMode) { perfMode = null; N.perf.port.postMessage({ mode: null }); }
+  if (id === 'lift') N.perf.port.postMessage({ lift: 0 });
+  if (id === 'echo') {
+    to(N.throwSend.gain, 0, 0.02);
+    N.voiceRack.hold(false); N.seqRack.hold(false);
+    to(N.echoSend.gain, S.fx.echo.on ? S.fx.echo.amt * 0.55 : 0, 0.02);
+  }
+}
+
+/* ---------- Sampling ---------- */
+
+let rec = null, samplePromise = null, undoState = null;
+
+const snapshot = () => ({ pads: clone(S.pads), data: [...userData] });
+function onTap(chunk) {
+  if (!rec || !rec.live) return;
+  if (rec.drop > 0) { rec.drop -= chunk.length; return; }
+  rec.chunks.push(chunk); rec.len += chunk.length;
+  for (let i = 0; i < chunk.length; i++) rec.peak = Math.max(rec.peak, Math.abs(chunk[i]));
+  if ((rec.lvl += chunk.length) > sr / 40) { emit('sampleLevel', Math.min(1, rec.peak)); rec.lvl = 0; rec.peak = 0; }
+  if (rec.len >= MAX_SAMPLE * sr) sampleStop().then((r) => emit('sampleEnd', r));
+}
+function sampleStart(kind = 'chop', padIndex = 0) {
+  if (rec) return rec.started;
+  const r = rec = { kind, pad: isPad(padIndex) ? padIndex : 0, chunks: [], len: 0, peak: 0, lvl: 0, drop: 0, live: false, resume: S.playing };
+  samplePromise = null;
+  stop(); if (chord) chord.release(0.02);
+  S.sampling = kind; changed(false);
+  r.started = (async () => {
+    const cold = !mic.stream;
+    if (!(await openMic('sample'))) { if (rec === r && !samplePromise) { rec = null; S.sampling = null; changed(false); } return false; }
+    if (rec !== r || samplePromise) return false;
+    to(N.master.gain, 0, 0.01);                              // maskinen ska inte höra sig själv
+    r.drop = Math.floor(sr * (cold ? 0.08 : 0.02));
+    r.live = true;
+    N.tap.port.postMessage(true);
+    return true;
+  })();
+  return r.started;
+}
+function sampleStop() {
+  if (samplePromise) return samplePromise;
+  if (!rec) return Promise.resolve({ count: 0 });
+  const r = rec;
+  samplePromise = (async () => {
+    await r.started;
+    r.live = false;
+    if (ready) { N.tap.port.postMessage(false); to(N.master.gain, 1, 0.01, now() + 0.05); }
+    closeMic('sample');
+    rec = null; S.sampling = null;
+    emit('sampleLevel', 0);
+    let result = { count: 0 };
+    if (r.len > sr * 0.03) {
+      const data = new Float32Array(r.len);
+      let o = 0; for (const c of r.chunks) { data.set(c, o); o += c.length; }
+      result = r.kind === 'pad' ? fillOne(r.pad, data) : fillChops(data);
+    }
+    if (result.count && r.kind === 'chop' && (autoPattern || patternEmpty())) { newBeat(); start(false); }
+    else if (r.resume) start(false);
+    changed();
+    return result;
+  })();
+  return samplePromise;
+}
+function usePad(i, data, name) {
+  const role = S.pads[i].role;
+  padTouched[i] = true;
+  userData[i] = { data, sr };
+  Object.assign(S.pads[i], newPad(i), { role, name, user: true });
+  dbPut(i);
+}
+function fillOne(i, data) {
+  const d = trimSingle(data, sr);
+  if (!d || !d.length) return { count: 0 };
+  undoState = snapshot();
+  usePad(i, d, 'Eget ljud');
+  return { count: 1, pads: [i] };
+}
+function fillChops(data) {
+  const bits = chop(data, sr, 8);
+  if (!bits.length) return { count: 0 };
+  undoState = snapshot();
+  const pads = [], mine = S.pads.map((p) => p.user);
+  let replaced = 0;
+  for (const b of bits) {
+    // Lediga pads först, så att egna ljud inte skrivs över i onödan
+    const find = (ok) => S.pads.findIndex((p, k) => !pads.includes(k) && ok(p, k));
+    let i = find((p, k) => p.role === b.role && !mine[k]);
+    if (i < 0) i = find((p, k) => !mine[k]);
+    if (i < 0) i = find((p) => p.role === b.role);
+    if (i < 0) i = find(() => true);
+    if (i < 0) break;
+    if (mine[i]) replaced++;
+    usePad(i, b.data, 'Egen ' + (ROLE_LABELS[b.role] || ROLE_LABELS[ROLES.indexOf(b.role)] || 'bit').toLowerCase());
+    pads.push(i);
+  }
+  return { count: pads.length, pads, replaced };
+}
+function undoPads() {
+  if (!undoState) return false;
+  const back = undoState;
+  undoState = snapshot();                                    // en gång till gör om
+  back.pads.forEach((p, i) => {
+    const was = userData[i];
+    Object.assign(S.pads[i], p); userData[i] = back.data[i]; padTouched[i] = true;
+    if (was !== userData[i]) dbPut(i);
+  });
+  changed();
+  return true;
+}
+
+function newBeat(styleId) {
+  const st = STYLES.find((s) => s.id === styleId) || STYLES.find((s) => s.id === S.style) || STYLES[0];
+  const b = makeBeat(st.id, Math.floor(Math.random() * 1e9), S.pads.filter((p) => p.user).map((p) => p.role));
+  usePattern(b); S.style = st.id;
+  setBpm(b.bpm || st.bpm);
+  changed();
+}
+function usePattern(b) {
+  S.pattern = Array.from({ length: PAD_COUNT }, (_, i) => Array.from({ length: STEPS }, (_, k) => clamp(b.pattern[i] && b.pattern[i][k], 0, 1)));
+  S.swing = clamp(b.swing, 0, 0.6);
+  autoPattern = true;
+}
+function setBpm(v) {
+  if (S.loops.some((l) => l.state !== 'empty')) return false;
+  tempo(v); changed();
+  return true;
+}
+
+/* ---------- Ta upp hela mixen ---------- */
+
+let take = null, takeUrl = null;
+async function takeStart() {
+  if (take) return true;
+  if (!(await init())) return false;
+  if (take) return true;
+  if (!window.MediaRecorder || !ctx.createMediaStreamDestination) return fail('noRecorder', 'Webbläsaren kan inte spela in ljud. Uppdatera den och försök igen.');
+  if (!N.takeDest) { N.takeDest = ctx.createMediaStreamDestination(); N.take.connect(limiter(N.takeDest)); }
+  const type = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find((m) => MediaRecorder.isTypeSupported(m));
+  try {
+    const mr = new MediaRecorder(N.takeDest.stream, { ...(type && { mimeType: type }), audioBitsPerSecond: 192000 });
+    const k = take = { mr, chunks: [], done: null };
+    mr.ondataavailable = (e) => { if (e.data && e.data.size) k.chunks.push(e.data); };
+    k.done = new Promise((res) => { mr.onstop = res; mr.onerror = res; });
+    mr.start(1000);
+  } catch { take = null; return fail('recorder', 'Inspelningen gick inte att starta. Försök igen.'); }
+  S.recording = true; changed(false);
+  return true;
+}
+async function takeStop() {
+  const k = take;
+  if (!k) return null;
+  take = null; S.recording = false; changed(false);
+  if (k.mr.state !== 'inactive') k.mr.stop();
+  await k.done;
+  const mime = (k.mr.mimeType || (k.chunks[0] && k.chunks[0].type) || 'audio/webm').split(';')[0];
+  const blob = new Blob(k.chunks, { type: mime });
+  if (!blob.size) { fail('recorder', 'Inspelningen blev tom. Försök igen.'); return null; }
+  if (takeUrl) URL.revokeObjectURL(takeUrl);
+  takeUrl = URL.createObjectURL(blob);
+  return { blob, url: takeUrl, ext: mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm' };
+}
+
+/* ---------- Hitta tonart ---------- */
+
+let finding = null, findStarted = null;
+const PROFILE = {
+  major: [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88],
+  minor: [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17],
+};
+function findKeyStart() {
+  if (S.findingKey) return findStarted;
+  S.findingKey = true; finding = null; changed(false);
+  return (findStarted = (async () => {
+    if (S.mic === 'off') {
+      if (!(await openMic('key')) || !S.findingKey) {
+        closeMic('key');
+        if (S.findingKey) { S.findingKey = false; changed(false); }
+        return false;
+      }
+      monitor(false); to(mic.gate.gain, 1, 0.01, now() + 0.1);
+    }
+    finding = [];
+    return true;
+  })());
+}
+function findKeyStop() {
+  if (!S.findingKey) return null;
+  S.findingKey = false;
+  const got = finding || []; finding = null;
+  if (mic.gate && S.mic !== 'live' && S.mic !== 'silent') to(mic.gate.gain, 0, 0.005);
+  closeMic('key');
+  changed(false);
+  if (got.length < 25) return null;
+  // Folk nynnar sällan i exakt 440: räkna ut hur snett det ligger och rätta först
+  let x = 0, y = 0;
+  for (const [m] of got) { x += Math.cos(2 * Math.PI * m); y += Math.sin(2 * Math.PI * m); }
+  const off = Math.atan2(y, x) / (2 * Math.PI), h = new Array(12).fill(0);
+  for (const [m] of got) { const r = Math.round(m - off); h[((r % 12) + 12) % 12] += Math.max(0, 1 - 2 * Math.abs(m - off - r)); }
+  const corr = (p, k) => {
+    const mh = h.reduce((a, b) => a + b) / 12, mp = p.reduce((a, b) => a + b) / 12;
+    let s = 0, a = 0, b = 0;
+    for (let i = 0; i < 12; i++) { const u = h[(i + k) % 12] - mh, v = p[i] - mp; s += u * v; a += u * u; b += v * v; }
+    return s / Math.sqrt(a * b + 1e-9);
+  };
+  let best = null, top = -1;
+  for (const mode of ['minor', 'major']) for (let key = 0; key < 12; key++) { const c = corr(PROFILE[mode], key); if (c > top) { top = c; best = { key, mode }; } }
+  if (top < 0.3) return null;
+  E.setKey(best.key, best.mode);
+  return best;
+}
+
+/* ---------- Utåt ---------- */
+
+function setLevel(name, v) {
+  if (!(name in S.levels)) return;
+  S.levels[name] = clamp(v, 0, 1.5);
+  if (ready) {
+    const g = GAIN[name] * S.levels[name];
+    const nodes = { voice: [N.voiceBus], loops: [N.loopLevel], chords: [N.chords], beat: [N.padSeq, N.padLive, ...Object.values(N.padSends)] }[name];
+    nodes.forEach((n) => to(n.gain, g));
+  }
+  changed();
+}
+
+function position() {
+  const out = { beat: 0, bar: 0, step: 0, count: 0, loopFrac: [0, 0, 0, 0] };
+  if (!ready || !S.playing) return out;
+  const h = heardFrame(), beat = (h - T.start) / T.spb;
+  if (beat < 0) { if (T.count) out.count = clamp(Math.ceil(-beat), 1, 4); return out; }
+  out.beat = beat; out.bar = Math.floor(beat / 4); out.step = Math.floor(beat * 4) % STEPS;
+  S.loops.forEach((L, i) => {
+    if (L.state === 'empty' || L.state === 'armed') return;
+    const r = L.state === 'rec' && recQ.find((q) => q.i === i);
+    out.loopFrac[i] = r ? clamp((h - r.at) / r.len, 0, 1) : ((h - T.start) % L.len) / L.len;
+  });
+  return out;
+}
+
+export const E = {
+  state: S,
+  on(name, fn) { (listeners[name] = listeners[name] || new Set()).add(fn); return () => E.off(name, fn); },
+  off(name, fn) { if (listeners[name]) listeners[name].delete(fn); },
+  init,
+
+  setTune(v) { S.tune = clamp(v, 0, 1); sendVoice(); changed(); },
+  setKey(key, mode = S.mode) {
+    const k = ((Math.round(+key || 0) % 12) + 12) % 12, m = ['minor', 'major', 'all'].includes(mode) ? mode : S.mode;
+    if (k === S.key && m === S.mode) return;
+    S.key = k; S.mode = m; lastNotes = null;
+    sendVoice(); refreshDemo(); changed();
+  },
+  setFx(id, patch) {
+    if (!S.fx[id]) return;
+    mergeFx(S.fx[id], patch);
+    if (id === 'echo') applyEcho(); else { if (id === 'space') applySpace(); sendVoice(); }
+    changed();
+  },
+  setBpm, setLevel,
+
+  micOn, micOff, demoOn,
+  play, stop, toggle() { if (S.playing) { stop(); return Promise.resolve(false); } return play(); },
+
+  padHit,
+  setPad(i, patch) { if (!isPad(i) || !patch) return; padTouched[i] = true; mergePad(S.pads[i], patch); savePad(i); changed(); },
+  setPadFx(i, id, patch) { if (!isPad(i) || !S.pads[i].fx[id]) return; mergeFx(S.pads[i].fx[id], patch, 2); savePad(i); changed(); },
+  clearPad(i) {
+    if (!isPad(i)) return;
+    undoState = snapshot(); padTouched[i] = true; userData[i] = null;
+    Object.assign(S.pads[i], newPad(i));
+    dbPut(i); changed();
+  },
+  padData(i) { return isPad(i) ? padSource(i).data : null; },
+
+  sampleStart, sampleStop, undoPads,
+  toggleStep(i, step) {
+    if (!isPad(i) || !(step >= 0 && step < STEPS)) return;
+    S.pattern[i][step] = S.pattern[i][step] ? 0 : 0.9; autoPattern = false; changed();
+  },
+  clearPattern() { S.pattern.forEach((r) => r.fill(0)); autoPattern = true; changed(); },
+  newBeat,
+  setLiveRec(on) { S.liveRec = !!on; changed(false); },
+
+  loopTap, loopClear,
+  loopVol(i, v) { if (!isLoop(i)) return; S.loops[i].vol = clamp(v, 0, 1.2); loopGain(i); changed(false); },
+  setLoopBars(n) { if ([1, 2, 4].includes(n)) { S.loopBars = n; changed(); } },
+
+  chordOn, chordOff,
+  chordNames() { return [0, 1, 2, 3, 4, 5].map((i) => { const c = chordInfo(i); return NAMES[c.pcs[0]] + (c.minor ? 'm' : ''); }); },
+  setChordFx(id, patch) {
+    if (!S.chord[id]) return;
+    mergeFx(S.chord[id], patch, id === 'space' ? 2 : 3);
+    if (id === 'space') applyChordSpace();
+    else if (chord && chord.type !== 2) to(chord.f.frequency, chordCut(), 0.04);
+    changed();
+  },
+
+  throwOn, throwOff, takeStart, takeStop, findKeyStart, findKeyStop, position,
+};
+
+const padSaves = {};
+function savePad(i) {
+  if (!userData[i]) return;
+  clearTimeout(padSaves[i]); padSaves[i] = setTimeout(() => dbPut(i), 500);
+}
+
+/* ---------- Uppstart ---------- */
+
+let loaded = false;
+try { loaded = loadSettings(); } catch (e) { console.error(e); }   // trasig lagring får aldrig stoppa appen
+if (!loaded) {
+  const trap = STYLES.find((s) => /trap/i.test(s.id + s.name)) || STYLES[0];
+  const b = makeBeat(trap.id, 7, []);
+  usePattern(b); S.style = trap.id; S.bpm = clamp(b.bpm || trap.bpm, 60, 200);
+}
+if (!S.style) S.style = STYLES[0].id;
+tempo(S.bpm);
+E.ready = loadPads();
+window.addEventListener('pagehide', () => { if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; saveSettings(); } });
