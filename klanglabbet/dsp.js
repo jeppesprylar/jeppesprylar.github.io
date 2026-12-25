@@ -132,7 +132,7 @@ const DIRT_GAIN = (type, a) => (type === 0 ? (0.95 - a * 0.35) * (1 - 0.63 * Mat
 const BANDS = 18, WIN = 384, LAGS = 200;                  // WIN och LAGS i fjärdedels takt
 
 class VoiceProcessor extends AudioWorkletProcessor {
-  constructor() {
+  constructor(o) {
     super();
     this.p = {
       tune: 0.8, key: 9, mode: 'minor', gain: 1, spb: sampleRate * 0.6, start: 0,
@@ -143,6 +143,7 @@ class VoiceProcessor extends AudioWorkletProcessor {
     this.s0 = { harm: 0, robot: 0, body: 0, dirt: 0, sway: 0, pump: 0 };
     this.dirtC = 0; this.swayC = 0;
     this.port.onmessage = (e) => Object.assign(this.p, e.data);
+    if (o && o.processorOptions && o.processorOptions.p) Object.assign(this.p, o.processorOptions.p);
 
     this.N = 16384; this.mask = this.N - 1;
     this.buf = new Float32Array(this.N + GUARD);          // början speglas efter slutet
@@ -811,7 +812,8 @@ class TapProcessor extends AudioWorkletProcessor {
   process(inputs) {
     if (this.on && this.stereo) {
       const a = inputs[0][0] ? inputs[0][0].slice() : new Float32Array(128), b = inputs[0][1] ? inputs[0][1].slice() : a.slice();
-      this.port.postMessage([a, b], [a.buffer, b.buffer]);
+      const c = inputs[1] && inputs[1][0] ? inputs[1][0].slice() : new Float32Array(128);   // rösten utan effekter
+      this.port.postMessage([a, b, c], [a.buffer, b.buffer, c.buffer]);
     } else if (this.on && inputs[0][0]) { const c = inputs[0][0].slice(); this.port.postMessage(c, [c.buffer]); }
     return true;
   }

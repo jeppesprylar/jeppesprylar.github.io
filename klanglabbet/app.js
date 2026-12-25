@@ -339,6 +339,72 @@ $('chordfx').append(...chordTiles.map((t) => t.el));
 const chords = Array.from({ length: 6 }, (_, i) => { const el = h('button', { class: 'chord', type: 'button' }); holdKey(el, () => E.chordOn(i), () => E.chordOff(i)); return el; });
 $('chords').append(...chords);
 
+/* ---------- Byt ljud på en inspelning ---------- */
+const sndKey = (s) => JSON.stringify([+(+s.tune).toFixed(2), FX.map(([id]) => (s.fx[id] ? [+(+s.fx[id][0]).toFixed(2), s.fx[id][1]] : 0))]);
+const soundName = (s) => (s ? allSounds().find((q) => sndKey(q) === sndKey(s))?.name || 'Eget' : '');
+/* target: {title, note, asset(), use(ljud), restore(), from, len} */
+function reSoundSheet(target) {
+  const orig = target.asset(); if (!orig) return;
+  const st = Object.fromEntries(FX.map(([id]) => { const f = orig.snd?.fx[id]; return [id, { on: !!f, amt: f ? f[0] : 0.6, type: f ? f[1] : 0 }]; }));
+  let tune = orig.snd ? orig.snd.tune : 0, cur = orig, timer = 0, run = 0, busy = false, open = true;
+  const now = () => ({ tune, fx: Object.fromEntries(FX.filter(([id]) => st[id].on).map(([id]) => [id, [st[id].amt, st[id].type]])) });
+  const layered = !orig.dry || orig.wet;
+  const idle = layered ? 'Inspelad utan ren röst, så effekterna läggs ovanpå.' : target.note;
+  const note = h('p', { role: 'status' }, idle);
+  const listen = () => { E.hear(cur, target.from, target.len); play.textContent = 'Stopp'; };
+  const play = h('button', { class: 'key', type: 'button', onclick: () => { if (E.hearing()) E.hush(); else listen(); } }, 'Lyssna');
+  const back = h('button', { class: 'key', type: 'button', disabled: true, onclick: () => {
+    run++; clearTimeout(timer); const old = cur; cur = orig; target.restore(); if (old !== orig) E.dropAsset(old.id);
+    if (orig.snd) load(orig.snd); else load({ tune: 0, fx: {} });
+    back.disabled = true; note.textContent = idle; listen(); queue();
+  } }, 'Som det var');
+  /* Väntar tills fingret är stilla, gör om ljudet och spelar upp det. Bara den senaste ändringen räknas. */
+  const plan = (ms = 350) => { run++; clearTimeout(timer); timer = setTimeout(render, ms); };
+  async function render() {
+    if (busy) { timer = setTimeout(render, 120); return; }
+    const me = run; busy = true; note.textContent = 'Gör om ljudet …'; E.hush();
+    let c = null; try { c = await E.reSound(orig, now()); } catch (e) { console.error(e); }
+    busy = false;
+    if (me !== run || !open) { if (c) E.dropAsset(c.id); return; }
+    if (!c) { note.textContent = 'Det blev tyst eller gick inte att göra om. Prova ett annat ljud.'; return; }
+    const old = cur; cur = c; target.use(c); if (old !== orig) E.dropAsset(old.id);
+    back.disabled = false; note.textContent = idle; listen(); queue();
+  }
+  const tiles = [['tune', 'TUNE', ['']], ...FX].map(([id, label, types]) => {
+    const isTune = id === 'tune';
+    const t = fxTile({
+      label, types, wake: isTune ? 0.86 : 0.65, sub: isTune ? () => zone(tune) : undefined,
+      get: () => (isTune ? { on: tune > 0.005, amt: tune, type: 0 } : st[id]),
+      set: (p) => { if (isTune) { if (p.on === false) tune = 0; else if (p.amt !== undefined) tune = p.amt; } else Object.assign(st[id], p); draw(); plan(); },
+    });
+    if (isTune) t.el.classList.add('one');
+    return t;
+  });
+  const sounds = allSounds(), chips = sounds.map((s) => h('button', { class: 'key', type: 'button', onclick: () => { load(s); plan(0); } }, s.name));
+  chips.unshift(h('button', { class: 'key', type: 'button', onclick: () => { load(current()); plan(0); } }, 'Som på RÖST'));
+  function load(s) { tune = s.tune; for (const [id] of FX) { const f = s.fx[id]; if (f) Object.assign(st[id], { on: true, amt: f[0], type: f[1] }); else st[id].on = false; } draw(); }
+  function draw() { const k = sndKey(now()); tiles.forEach((t) => t.update()); sounds.forEach((s, i) => chips[i + 1].setAttribute('aria-pressed', String((!layered || cur !== orig || timer) && sndKey(s) === k))); }
+  const heardOff = E.on('heard', () => { if (!E.hearing()) play.textContent = 'Lyssna'; });
+  sheet(target.title, (close) => [note, h('div', { class: 'strip' }, chips), h('div', { class: 'fxs' }, tiles.map((t) => t.el)),
+    h('div', { class: 'g3 foot' }, back, play, h('button', { class: 'key sig', type: 'button', onclick: () => close() }, 'Klar'))], () => {
+    // Stänger man innan det är klart gäller det man hörde sist
+    open = false; clearTimeout(timer); E.hush(); if (typeof heardOff === 'function') heardOff(); target.done?.(cur !== orig); queue();
+  });
+  draw(); requestAnimationFrame(draw);
+}
+function reSoundClip(i) {
+  const orig = E.clipAsset(i); if (!orig) { say('Spela in på en knapp först.'); return; }
+  reSoundSheet({ title: `Byt ljud på knapp ${i + 1}`, note: 'Välj ett ljud eller dra i rutorna.', asset: () => orig, use: (c) => E.clipUse(i, c), restore: () => E.clipUse(i, orig) });
+}
+function reSoundBlock(id) {
+  const b = S.song.blocks.find((q) => q.id === id), orig = b && E.asset(b.a); if (!orig) return;
+  const len = b.len; if (S.playing) E.stop(); E.songMark();
+  reSoundSheet({
+    title: 'Byt ljud på blocket', note: 'Bara det här blocket ändras.', asset: () => orig, from: b.in, len: orig.loop ? len : 0,
+    use: (c) => E.songUse(id, c), restore: () => E.songUse(id, orig, len), done: () => E.songUnmark(),
+  });
+}
+
 /* ---------- Sång: åtta knappar som spelar in och spelar upp ---------- */
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 let clipWait = null;                                        // knappen som väntar på att micken väljs
@@ -500,11 +566,11 @@ function softKeys() {
   const sets = {
     voice: () => [b('mode', '', micSheet)],
     arr: () => [
-      b('copy', 'KOPIERA', line.copy), b('cut', 'DELA', line.split), b('del', 'TA BORT', line.remove),
+      b('fx', 'BYT LJUD', () => reSoundBlock(line.selected())), b('copy', 'KOPIERA', line.copy), b('cut', 'DELA', line.split), b('del', 'TA BORT', line.remove),
       b('undo', 'ÅNGRA', () => { if (!E.songUndo()) say('Det finns inget mer att ångra.'); line.check(); queue(); }),
       b('snap', '', () => { E.songSnap(!S.song.snap); say(S.song.snap ? 'Blocken fäster mot takten.' : 'Blocken går att lägga helt fritt.'); queue(); }), h('span', { class: 'gap' }),
       b('out', 'SPARA LÅT', saveSong)],
-    song: () => [b('mode', '', () => (S.mic === 'off' && micChosen ? startMic(micChosen, true) : micSheet())), h('span', { class: 'gap' }), b('hush', 'TYST', () => E.clipsQuiet())],
+    song: () => [b('mode', '', () => (S.mic === 'off' && micChosen ? startMic(micChosen, true) : micSheet())), b('fx', 'BYT LJUD', () => reSoundClip(ui.clip)), h('span', { class: 'gap' }), b('hush', 'TYST', () => E.clipsQuiet())],
     pads: () => [
       b('rev', 'BAKLÄNGES', () => { E.setPad(ui.sel, { rev: !S.pads[ui.sel].rev }); E.padHit(ui.sel, 1); queue(); }),
       h('span', { class: 'gap' }),
@@ -565,7 +631,7 @@ function render() {
     const sel = line.selected(), any = E.songLen() > 0;
     setText($('lcdL'), 'LÅT'); setText($('lcdM'), sel ? 'Block valt' : ''); setText($('lcdR'), any ? clock(E.songLen() * 60 / S.bpm) : '');
     setText($('tip'), any ? '' : S.clips.some((c) => c.state === 'ready') ? 'Tryck på en siffra så hamnar sången i låten. Tryck på översta raden för beat.' : 'Tryck på en siffra och sjung. Tryck igen när du är klar, och en gång till för att lägga den i låten.');
-    for (const k of ['copy', 'cut', 'del']) soft[k].hidden = !sel;
+    for (const k of ['fx', 'copy', 'cut', 'del']) soft[k].hidden = !sel;
     soft.undo.hidden = !any && !sel; soft.snap.hidden = !!sel || !any; soft.out.hidden = !!sel || !any;
     setText(soft.snap, S.song.snap ? 'FÄST PÅ' : 'FÄST AV'); press(soft.snap, S.song.snap);
   } else if (ui.tab === 'song') {
@@ -576,9 +642,10 @@ function render() {
       t.el.setAttribute('aria-label', `Sångknapp ${i + 1}: ${say2}`);
     });
     const r = recClip();
-    setText($('lcdL'), r >= 0 ? 'SPELAR IN' : 'SÅNG'); setText($('lcdM'), r >= 0 ? `Knapp ${r + 1}` : ''); setText($('lcdR'), ui.sound || '');
+    setText($('lcdL'), r >= 0 ? 'SPELAR IN' : 'SÅNG'); setText($('lcdM'), r >= 0 ? `Knapp ${r + 1}` : '');
+    const its = r < 0 && E.clipAsset(ui.clip); setText($('lcdR'), its ? soundName(its.snd) : ui.sound || '');
     setText($('tip'), S.clips.every((c) => c.state === 'empty') ? 'Tryck på en knapp och sjung. Tryck igen när du är klar, sen spelar den upp.' : '');
-    setText(soft.mode, S.mic === 'off' ? 'SLÅ PÅ MICK' : MIC[S.mic] + ' ▾'); soft.mode.hidden = r >= 0; soft.hush.hidden = !S.clips.some((c) => c.state === 'play');
+    setText(soft.mode, S.mic === 'off' ? 'SLÅ PÅ MICK' : MIC[S.mic] + ' ▾'); soft.mode.hidden = r >= 0; soft.fx.hidden = r >= 0 || !['ready', 'play'].includes(S.clips[ui.clip].state); soft.hush.hidden = !S.clips.some((c) => c.state === 'play');
   } else {
     tracks.forEach((t, i) => {
       const l = S.loops[i], txt = LOOPTXT[l.state]; t.el.dataset.s = l.state; setText(t.a.em, txt); setText(t.b.em, txt);
