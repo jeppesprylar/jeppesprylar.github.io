@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#c4d2c6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pruttlabbet">
+<meta name="description" content="En spelbar pruttsynt: bygg tryck, släpp, och ställ in bönor, fukt, knip och rum.">
+<title>Pruttlabbet</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app" data-mode="prutta">
+  <header>
+    <a class="back" href="../" aria-label="Tillbaka till jeppesprylar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1>Pruttlabbet</h1>
+    <button id="share" type="button" disabled>Skicka prutten</button>
+  </header>
+  <section class="plate" aria-label="Genomskärning av kroppen">
+    <canvas id="cv"></canvas>
+    <p id="journal" role="status" aria-live="polite">Håll in SLÄPP, vänta och släpp upp.</p>
+  </section>
+  <section class="types" id="types" role="radiogroup" aria-label="Sort"></section>
+  <section class="dials" id="dials" aria-label="Inställningar"></section>
+  <nav class="modes" id="modes" role="tablist"><button type="button" role="tab" data-m="prutta">Prutta</button><button type="button" role="tab" data-m="spela">Spela melodi</button></nav>
+  <section class="fire"><button id="fire" type="button"><i aria-hidden="true"></i><b>SLÄPP</b><span>Håll in för att bygga tryck</span></button></section>
+  <section class="play" aria-label="Klaviatur">
+    <div class="songs" id="songs"></div>
+    <div class="keys" id="keys"></div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
