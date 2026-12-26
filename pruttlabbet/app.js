@@ -1,6 +1,6 @@
 // ?v= höjs i index.html och här vid varje ändring, så att webbläsaren aldrig blandar gamla och nya filer
-import { TYPES } from './prutt.js?v=9';
-import { plate } from './kropp3d.js?v=9';
+import { TYPES } from './prutt.js?v=10';
+import { plate } from './kropp3d.js?v=10';
 const $ = q => document.querySelector(q), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const S = { type: 0, b: .5, w: .3, k: .5, c: .5, room: 'Badrum', oct: 48, charge: 0, live: { n: 0, P: 0, u: 0, f: 0 } };
 try { const o = JSON.parse(localStorage.getItem('pruttlabbet') || '{}'); for (const n of ['b', 'w', 'k', 'c']) if (o[n] >= 0 && o[n] <= 1) S[n] = o[n]; if (TYPES[o.type]) S.type = o.type; if (['Ute', 'Badrum', 'Hiss', 'Kyrka'].includes(o.room)) S.room = o.room; } catch {}
@@ -26,7 +26,7 @@ async function boot() {
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
   const get = async n => { const r = await fetch(n); if (!r.ok) throw Error(n + ' ' + r.status); return r; };
-  const [meta, buf] = await Promise.all([get('fjartar.json?v=9').then(r => r.json()), get('fjartar.bin?v=9').then(r => r.arrayBuffer()), ctx.audioWorklet.addModule('prutt.js?v=9')]);
+  const [meta, buf] = await Promise.all([get('fjartar.json?v=10').then(r => r.json()), get('fjartar.bin?v=10').then(r => r.arrayBuffer()), ctx.audioWorklet.addModule('prutt.js?v=10')]);
   node = new AudioWorkletNode(ctx, 'prutt', { numberOfInputs: 0, outputChannelCount: [2] });
   node.port.postMessage({ c: 'bank', meta, buf }, [buf]);
   band = new AudioWorkletNode(ctx, 'band', { numberOfOutputs: 0 });
@@ -163,4 +163,4 @@ addEventListener('keyup', e => { if (e.code === 'Space') { e.preventDefault(); u
 const quit = () => { up(false); allOff(); stopSong(); }; addEventListener('blur', quit); document.addEventListener('visibilitychange', () => { if (document.hidden) quit(); });
 $('#om').onclick = () => $('#kallor').showModal();
 $('#kallor').onclick = e => { if (e.target === e.currentTarget || e.target.tagName === 'BUTTON') e.currentTarget.close(); };
-paint(); if (!plate($('#cv'), S, { change })) { document.body.classList.add('platt'); import('./body.js?v=9').then(m => m.plate($('#cv'), S, { change })); } // utan WebGL: den tecknade planschen
+paint(); if (!plate($('#cv'), S, { change })) { document.body.classList.add('platt'); import('./body.js?v=10').then(m => m.plate($('#cv'), S, { change })); } // utan WebGL: den tecknade planschen
