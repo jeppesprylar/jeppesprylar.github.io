@@ -93,7 +93,7 @@ const HUD = '#e6efe6', RED = '#ff5a43', GAS = '#ffb52e', MINT = [.55, .92, .82];
 export function plate(cv, S, { change }) {
   const gc = document.createElement('canvas'); gc.className = 'gl'; const gl = gc.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return false; cv.before(gc);
-  let G, w = 0, h = 0, dpr = 1, VP, eye, last = 0, phase = 0, flut = 0, chg = 0, need = 0, power = 0, yaw = -.32, pitch = .1, ty = yaw, tp = pitch, grab = null, touched = 0, lost = false, seen = 0;
+  let G, w = 0, h = 0, dpr = 1, VP, eye, last = 0, phase = 0, flut = 0, chg = 0, need = 0, power = 0, yaw = -.32, pitch = .1, ty = yaw, tp = pitch, grab = null, touched = 0, lost = false, seen = 0, q3 = 1, slowN = 0, frN = 0;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, c = cv.getContext('2d'), NP = 340, parts = [], pbuf = new Float32Array(NP * 8);
   function setup() {
     const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(gl.getShaderInfoLog(x)); gl.attachShader(p, x); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const q = gl.getActiveUniform(p, i).name; u[q] = gl.getUniformLocation(p, q); } return { p, u }; };
@@ -103,7 +103,7 @@ export function plate(cv, S, { change }) {
   }
   try { setup(); } catch (e) { console.warn(e); gc.remove(); return false; }
   gc.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; }); gc.addEventListener('webglcontextrestored', () => { setup(); lost = false; });
-  const size = () => { const r = cv.getBoundingClientRect(); w = r.width; h = r.height; if (!w || !h) return; seen = devicePixelRatio; dpr = min(2, seen || 1); gc.width = w * dpr; gc.height = h * dpr; const d = min(3, devicePixelRatio || 1); cv.width = w * d; cv.height = h * d; c.setTransform(d, 0, 0, d, 0, 0); };
+  const size = () => { const r = cv.getBoundingClientRect(); w = r.width; h = r.height; if (!w || !h) return; seen = devicePixelRatio; dpr = min(2, seen || 1) * q3; gc.width = w * dpr; gc.height = h * dpr; const d = min(3, devicePixelRatio || 1); cv.width = w * d; cv.height = h * d; c.setTransform(d, 0, 0, d, 0, 0); };
   new ResizeObserver(size).observe(cv); size();
   function camera() {
     const k = min(w / 372, h / 232) * 50, H = h / k, fov = .42, D = H / 2 / Math.tan(fov / 2), cy = -.12, tx = .28, f = 1 / Math.tan(fov / 2), n = .5, F = D + 12;
@@ -130,7 +130,10 @@ export function plate(cv, S, { change }) {
   }
   function draw(now) {
     requestAnimationFrame(draw); if (!w || !h || document.hidden || lost) { last = now; return; }
-    if (seen !== devicePixelRatio) size(); const dt = min(.05, (now - last) / 1000 || 0), L = S.live, t = now / 1000; last = now;
+    if (seen !== devicePixelRatio) size();
+    // hinner mobilen inte med? rita 3D:n med lägre upplösning
+    if (last && now - last < 400) { frN++; if (now - last > 25) slowN++; if (frN >= 45) { if (slowN > 22 && q3 > .4) { q3 *= .72; size(); } frN = slowN = 0; } }
+    const dt = min(.05, (now - last) / 1000 || 0), L = S.live, t = now / 1000; last = now;
     flut += (min(1, L.u * 3.4) - flut) * min(1, dt * 24); chg += (S.charge - chg) * min(1, dt * 14); power = flut; const pr = max(S.charge, L.P); need += (pr - need) * min(1, dt * 11); phase += dt * TAU * (calm ? 1.5 : 4.5 + min(8, L.f / 26));
     if (!calm && !grab && now - touched > 2500) ty += (-.32 + sin(t * .45) * .16 - ty) * min(1, dt * .7);
     yaw += (ty - yaw) * min(1, dt * 11); pitch += (tp - pitch) * min(1, dt * 11); const k = camera();

@@ -48,7 +48,7 @@ dialog button { margin-top: 16px; height: 42px; padding: 0 18px; border-radius: 
 #fire.full { animation: skak .09s infinite alternate; }
 @keyframes skak { from { transform: translate(-2px, 5px); } to { transform: translate(2px, 4px); } }
 .songs { display: flex; gap: 5px; height: 32px; margin-bottom: 6px; }
-.songs button { flex: 1 1 auto; padding: 0 6px; border-radius: 7px; background: var(--yta); font-size: 13.5px; white-space: nowrap; }
+.songs button { flex: 1 1 auto; min-width: 0; padding: 0 3px; border-radius: 7px; background: var(--yta); font-size: 13px; white-space: nowrap; }
 .songs button[aria-pressed=true] { background: var(--rod); color: #fff; }
 .songs .okt { flex: 0 0 34px; background: none; box-shadow: inset 0 0 0 1.5px var(--kant); font-size: 18px; padding: 0; }
 .songs .okt:disabled { opacity: .35; }
@@ -56,7 +56,11 @@ dialog button { margin-top: 16px; height: 42px; padding: 0 18px; border-radius: 
 .keys button { touch-action: none; }
 .keys .w { flex: 1; background: #dfe8df; border: 1px solid var(--bak); border-radius: 0 0 6px 6px; margin-right: -1px; }
 .keys .s { position: absolute; top: 0; width: 6.6%; height: 56%; background: var(--mork); border-radius: 0 0 4px 4px; transform: translateX(-50%); }
+.keys .w.ner, .keys .s.ner { background: #7fd6c0; }
 .keys .w.pa, .keys .s.pa { background: var(--gas); }
+.keys .pa.ner { box-shadow: inset 0 0 0 4px #fff; }
+.keys .w { position: relative; }
+.keys .sen::after { content: ''; position: absolute; left: 50%; bottom: 9px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--gas); box-shadow: 0 0 0 2px var(--mork); }
 @media (max-width: 370px) { .types button, .rooms button { font-size: 13px; } .songs { gap: 3px; } .songs button { font-size: 12px; padding: 0 2px; } #journal { font-size: 13px; } .songs .okt { flex-basis: 28px; } }
 @media (max-height: 610px) { .types button { height: 31px; } .dial svg { width: 46px; height: 46px; } .rooms button { height: 29px; } .fire { height: 88px; } #fire { height: 80px; } #fire b { font-size: 30px; } .play { height: 104px; } .keys { height: 66px; } #app { gap: 6px; } }
 @media (min-width: 900px) and (min-height: 560px) {

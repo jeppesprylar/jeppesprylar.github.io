@@ -200,8 +200,8 @@ if (typeof registerProcessor === 'function') {
       if (d.c === 'go') { for (const v of this.v) if (v.on && v.note == null) v.release(); free.start(this.b, d.type, this.k, { power: d.power }); this.hold = null; }
       else if (d.c === 'leak') free.start(this.b, d.type, { ...this.k, k: .8 }, { power: d.power, leak: true });
       else if (d.c === 'hold') { this.hold = d.on ? 0 : null; for (const v of this.v) if (v.on && v.note == null) v.release(); }
-      else if (d.c === 'on') { for (const v of this.v) if (v.on && v.id === d.note) v.release(); free.start(this.b, d.type, this.k, { note: d.note }); }
-      else if (d.c === 'off') { for (const v of this.v) if (v.on && v.id === d.note) v.release(); }
+      else if (d.c === 'on') { const id = d.id || d.note; for (const v of this.v) if (v.on && v.id === id) v.release(); free.start(this.b, d.type, this.k, { note: d.note }); free.id = id; }
+      else if (d.c === 'off') { for (const v of this.v) if (v.on && v.id === (d.id || d.note)) v.release(); }
     }
     process(_, [o]) {
       const a = o[0], n = a.length;

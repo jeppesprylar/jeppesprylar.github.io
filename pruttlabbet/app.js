@@ -1,5 +1,6 @@
-import { TYPES } from './prutt.js';
-import { plate } from './kropp3d.js';
+// ?v= höjs i index.html och här vid varje ändring, så att webbläsaren aldrig blandar gamla och nya filer
+import { TYPES } from './prutt.js?v=9';
+import { plate } from './kropp3d.js?v=9';
 const $ = q => document.querySelector(q), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const S = { type: 0, b: .5, w: .3, k: .5, c: .5, room: 'Badrum', oct: 48, charge: 0, live: { n: 0, P: 0, u: 0, f: 0 } };
 try { const o = JSON.parse(localStorage.getItem('pruttlabbet') || '{}'); for (const n of ['b', 'w', 'k', 'c']) if (o[n] >= 0 && o[n] <= 1) S[n] = o[n]; if (TYPES[o.type]) S.type = o.type; if (['Ute', 'Badrum', 'Hiss', 'Kyrka'].includes(o.room)) S.room = o.room; } catch {}
@@ -25,7 +26,7 @@ async function boot() {
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
   const get = async n => { const r = await fetch(n); if (!r.ok) throw Error(n + ' ' + r.status); return r; };
-  const [meta, buf] = await Promise.all([get('fjartar.json').then(r => r.json()), get('fjartar.bin').then(r => r.arrayBuffer()), ctx.audioWorklet.addModule('prutt.js')]);
+  const [meta, buf] = await Promise.all([get('fjartar.json?v=9').then(r => r.json()), get('fjartar.bin?v=9').then(r => r.arrayBuffer()), ctx.audioWorklet.addModule('prutt.js?v=9')]);
   node = new AudioWorkletNode(ctx, 'prutt', { numberOfInputs: 0, outputChannelCount: [2] });
   node.port.postMessage({ c: 'bank', meta, buf }, [buf]);
   band = new AudioWorkletNode(ctx, 'band', { numberOfOutputs: 0 });
@@ -119,11 +120,12 @@ fire.onpointerdown = e => { fire.setPointerCapture(e.pointerId); down(); }; fire
 // ---------- klaviatur ----------
 const keys = $('#keys'), held = new Map(), el = {}; const WH = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16], BL = [[1, 1], [3, 2], [6, 4], [8, 5], [10, 6], [13, 8], [15, 9]], NM = ['C', 'Ciss', 'D', 'Diss', 'E', 'F', 'Fiss', 'G', 'Giss', 'A', 'Aiss', 'H'];
 for (const [s, c] of [...WH.map(s => [s, 'w']), ...BL.map(([s]) => [s, 's'])]) { const b = el[s] = document.createElement('button'); b.type = 'button'; b.className = c; b.dataset.s = s; b.tabIndex = -1; b.setAttribute('aria-label', NM[s % 12]); if (c === 's') b.style.left = BL.find(x => x[0] === s)[1] * 10 + '%'; keys.append(b); }
-const lit = (s, on) => el[s] && el[s].classList.toggle('pa', on);
-function kOn(id, s) { const h = held.get(id); if (h && h.s === s) return; if (h) kOff(id); const note = S.oct + s; held.set(id, { s, note }); lit(s, true); send({ c: 'on', type: S.type, note }); tapeOn(); }
-function kOff(id) { const h = held.get(id); if (!h) return; held.delete(id); if ([...held.values()].some(x => x.note === h.note)) return; lit(h.s, false); send({ c: 'off', note: h.note }); }
+// pa: låten vill ha tangenten nu, sen: nästa i tur, ner: du trycker
+const lit = (s, on) => el[s] && el[s].classList.toggle('ner', on);
+function kOn(id, s) { const h = held.get(id); if (h && h.s === s) return; if (h) kOff(id); const note = S.oct + s; held.set(id, { s, note }); lit(s, true); send({ c: 'on', type: S.type, note, id: 'du' + note }); tapeOn(); }
+function kOff(id) { const h = held.get(id); if (!h) return; held.delete(id); if ([...held.values()].some(x => x.note === h.note)) return; lit(h.s, false); send({ c: 'off', note: h.note, id: 'du' + h.note }); }
 const hit = e => { const b = document.elementFromPoint(e.clientX, e.clientY); return b && b.parentElement === keys ? +b.dataset.s : null; };
-keys.onpointerdown = e => { e.preventDefault(); try { e.target.releasePointerCapture(e.pointerId); } catch {} stopSong(); const s = hit(e); if (s != null) kOn(e.pointerId, s); };
+keys.onpointerdown = e => { e.preventDefault(); try { e.target.releasePointerCapture(e.pointerId); } catch {} const s = hit(e); if (s != null) kOn(e.pointerId, s); };
 keys.onpointermove = e => { if (!held.has(e.pointerId)) return; const s = hit(e); if (s != null) kOn(e.pointerId, s); };
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => kOff(e.pointerId));
 const allOff = () => { for (const id of [...held.keys()]) kOff(id); };
@@ -143,18 +145,22 @@ SONGS.forEach((q, i) => { const b = q.el = document.createElement('button'); b.t
 async function startSong(i) {
   stopSong(); wake(); await booted; if (!ready) return; const q = SONGS[i]; let t = ctx.currentTime + .1, spb = 60 / q.bpm; const ev = [];
   for (const [s, b] of q.s) { const d = b * spb, note = S.oct + s; send({ c: 'on', at: t, type: S.type, note }); send({ c: 'off', at: t + d * .84, note }); ev.push([t, t + d * .84, s]); t += d; if (q.acc) spb /= q.acc; }
-  song = { i, ev, end: t }; q.el.setAttribute('aria-pressed', true); tapeOn(); requestAnimationFrame(follow);
+  song = { i, ev, end: t, timer: setInterval(follow, 20) }; q.el.setAttribute('aria-pressed', true); tapeOn(); follow();
 }
-function follow() { if (!song) return; const t = ctx.currentTime - (ctx.outputLatency || 0), on = new Set(); for (const [a, b, s] of song.ev) if (t >= a && t < b) on.add(s); for (const s in el) lit(s, on.has(+s)); if (t > song.end) return stopSong(); requestAnimationFrame(follow); }
-function stopSong() { if (!song) return; SONGS[song.i].el.setAttribute('aria-pressed', false); song = null; send({ c: 'clear' }); for (const s in el) lit(s, false); }
+function follow() {                                                  // egen klocka, så att lyset inte väntar på 3D-bilden
+  if (!song) return; const t = ctx.currentTime - Math.min(.35, ctx.outputLatency || 0); if (t > song.end) return stopSong();
+  const now = song.ev.find(([a, b]) => t >= a && t < b), nxt = song.ev.find(([a]) => a > t);
+  for (const s in el) { const on = !!now && now[2] === +s; el[s].classList.toggle('pa', on); el[s].classList.toggle('sen', !on && !!nxt && nxt[2] === +s); }
+}
+function stopSong() { if (!song) return; clearInterval(song.timer); SONGS[song.i].el.setAttribute('aria-pressed', false); song = null; send({ c: 'clear' }); for (const s in el) el[s].classList.remove('pa', 'sen'); }
 
 // ---------- lägen, tangentbord ----------
 function mode(m) { $('#app').dataset.mode = m; up(false); if (m === 'prutta') { stopSong(); allOff(); } for (const b of $('#modes').children) b.setAttribute('aria-selected', b.dataset.m === m); }
 $('#modes').onclick = e => { const m = e.target.dataset.m; if (m) mode(m); }; mode('prutta');
 const KB = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ö: 16 };
-addEventListener('keydown', e => { if (e.repeat && (e.code === 'Space' || e.key.toLowerCase() in KB)) return e.preventDefault(); if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'Space') { e.preventDefault(); down(); } const q = e.key.toLowerCase(); if (q in KB) { stopSong(); kOn('t' + e.code, KB[q]); } });
+addEventListener('keydown', e => { if (e.repeat && (e.code === 'Space' || e.key.toLowerCase() in KB)) return e.preventDefault(); if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'Space') { e.preventDefault(); down(); } const q = e.key.toLowerCase(); if (q in KB) { kOn('t' + e.code, KB[q]); } });
 addEventListener('keyup', e => { if (e.code === 'Space') { e.preventDefault(); up(); } kOff('t' + e.code); });
 const quit = () => { up(false); allOff(); stopSong(); }; addEventListener('blur', quit); document.addEventListener('visibilitychange', () => { if (document.hidden) quit(); });
 $('#om').onclick = () => $('#kallor').showModal();
 $('#kallor').onclick = e => { if (e.target === e.currentTarget || e.target.tagName === 'BUTTON') e.currentTarget.close(); };
-paint(); if (!plate($('#cv'), S, { change })) { document.body.classList.add('platt'); import('./body.js').then(m => m.plate($('#cv'), S, { change })); } // utan WebGL: den tecknade planschen
+paint(); if (!plate($('#cv'), S, { change })) { document.body.classList.add('platt'); import('./body.js?v=9').then(m => m.plate($('#cv'), S, { change })); } // utan WebGL: den tecknade planschen
