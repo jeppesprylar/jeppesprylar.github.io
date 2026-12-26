@@ -949,7 +949,8 @@ const clipData = new Array(CLIP_COUNT).fill(null);     // {l, r, sr} i Int16, ha
 const assets = new Map();                               // id -> ljud, delas av knappar och block i låten
 /* Det som sparas. dry: rösten utan effekter, pre: sekunder i dry före ljudets början, ph: slag i takten vid början,
    lv: röstnivån då, snd: ljudet {tune, fx}, wet: dry hade redan effekter */
-const plain = (c) => ({ l: c.l, r: c.r, sr: c.sr, loop: c.loop || 0, g: c.g || 1, dry: c.dry || null, dg: c.dg || 1, pre: c.pre || 0, ph: c.ph || 0, lv: c.lv || 1, snd: c.snd || null, wet: !!c.wet });
+const plain = (c) => ({ l: c.l, r: c.r, sr: c.sr, loop: c.loop || 0, g: c.g || 1, dry: c.dry || null, dg: c.dg || 1, pre: c.pre || 0, ph: c.ph || 0, lv: c.lv || 1, snd: c.snd || null, wet: !!c.wet,
+  bl: c.bl || null, br: c.br || null, bg: c.bg || 1, paint: c.paint || null });   // b*: ljudet innan man målade på det
 function audioOf(c) {
   if (!c.buf) {
     const b = c.buf = ctx.createBuffer(2, c.l.length, c.sr);
@@ -1086,13 +1087,22 @@ const soundNow = () => ({ tune: S.tune, fx: Object.fromEntries(Object.keys(S.fx)
 
 /* Kör inspelningen genom samma röstkedja som live, fast snabbare än realtid. Ger ett nytt ljud, det gamla rörs inte. */
 async function reSound(c, snd) {
+  const n = await renderSound(unpainted(c), snd);
+  if (!n || !c.paint || !c.paint.length) return n;
+  const p = await paintOn(n, c.paint); assets.delete(n.id);
+  return p;
+}
+const unpainted = (c) => (c && c.bl ? { ...c, l: c.bl, r: c.br, g: c.bg, bl: null, br: null, bg: 1, paint: null } : c);
+/* Äldre inspelningar, tagningar och loopar har ingen ren röst, då duger ljudet som det är */
+function dryOf(c) {
+  if (c.dry) return { dry: c.dry, dg: c.dg || 1, pre: c.pre || 0, wet: !!c.wet };
+  const dry = new Int16Array(c.l.length); for (let k = 0; k < dry.length; k++) dry[k] = (c.l[k] + c.r[k]) / 2;
+  return { dry, dg: c.g || 1, pre: 0, wet: true };
+}
+async function renderSound(c, snd) {
   const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!c || !OC || !(await init())) return null;
-  let { dry, dg = 1, pre = 0, wet = false } = c;
-  if (!dry) {                                            // äldre inspelningar, tagningar och loopar
-    dry = new Int16Array(c.l.length); for (let k = 0; k < dry.length; k++) dry[k] = (c.l[k] + c.r[k]) / 2;
-    dg = c.g || 1; pre = 0; wet = true;
-  }
+  const { dry, dg, pre, wet } = dryOf(c);
   const fx = {}; for (const id in S.fx) { const f = snd.fx[id]; fx[id] = f ? { on: true, amt: clamp(f[0], 0, 1), type: f[1] } : { on: false, amt: 0, type: 0 }; }
   const loop = c.loop || 0, secs = dry.length / c.sr, lead = wet && !loop ? 0.3 : 0, tail = fx.echo.on || fx.space.on ? 2.5 : 0.1;
   const from = loop ? Math.max(1, Math.ceil(2.5 / loop)) * loop : pre + lead;
@@ -1153,6 +1163,109 @@ function resample(p, a, b) {
   for (let k = 0; k < o.length; k++) { const x = k * a / b, j = x | 0; o[k] = p[j] + ((p[j + 1] ?? p[j]) - p[j]) * (x - j); }
   return o;
 }
+/* ---------- Måla: effekter på bitar av en inspelning ---------- */
+
+/* marks: [{fx, a, b, amt}], a och b i sekunder från ljudets början */
+const PAINT = ['throw', 'reverse', 'stutter', 'tape', 'demon', 'double'];
+const STUTTERS = [0.5, 0.25, 0.125];                    // slag per hack
+const stutterStep = (amt) => Math.min(2, Math.floor(amt * 3));
+async function paintOn(c, list) {
+  if (!c || !(await init())) return null;
+  const src = unpainted(c), rate = c.sr, n0 = src.l.length, beat = T.spb / sr * rate, loop = !!c.loop, F = Math.floor(rate * 0.005);
+  const marks = (list || []).filter((m) => PAINT.includes(m.fx)).map((m) => ({ fx: m.fx, a: clamp(m.a, 0, n0 / rate), b: clamp(m.b, 0, n0 / rate), amt: clamp(m.amt, 0, 1) })).filter((m) => m.b - m.a > 0.03);
+  const add = (n) => { n.id = newId(); assets.set(n.id, n); return n; };
+  if (!marks.length) return add({ ...plain(src), paint: null });
+  const of = (fx) => marks.filter((m) => m.fx === fx).map((m) => ({ ...m, i: Math.floor(m.a * rate), j: Math.floor(m.b * rate) }));
+  const tail = !loop && of('throw').length ? Math.ceil(rate * 3) : 0, gg = (src.g || 1) / 32767;
+  const X = [src.l, src.r].map((s) => { const o = new Float32Array(n0 + tail); for (let k = 0; k < n0; k++) o[k] = s[k] * gg; return o; });
+  const at = (k) => (loop ? ((k % n0) + n0) % n0 : k);
+  const cutOut = (m) => X.map((x) => x.slice(m.i, m.j));
+  /* Byter ut biten mot fn(kanal, k), med mjuka kanter */
+  const swap = (m, fn) => { const n = m.j - m.i; for (let ch = 0; ch < 2; ch++) { const x = X[ch]; for (let k = 0; k < n; k++) { const e = Math.min(1, k / F, (n - 1 - k) / F); x[m.i + k] += (fn(ch, k) - x[m.i + k]) * e; } } };
+
+  const dem = of('demon');
+  if (dem.length) {
+    const d = await demonOf(src, Math.min(...dem.map((m) => m.a)), Math.max(...dem.map((m) => m.b)));
+    if (d) for (const m of dem) {
+      const Y = cutOut(m), q = d.g / 32767, read = (ch, k) => (ch ? d.r : d.l)[Math.round(((m.i + k) / rate - d.s0) * d.sr)] * q || 0;
+      let e = 0, f = 0; for (let k = 0; k < Y[0].length; k += 3) { e += Y[0][k] ** 2 + Y[1][k] ** 2; f += read(0, k) ** 2 + read(1, k) ** 2; }
+      const lift = f > 0 ? clamp(Math.sqrt(e / f) * 1.12, 0.3, 3) : 0;
+      if (lift) swap(m, (ch, k) => Y[ch][k] * (1 - m.amt) + read(ch, k) * lift * m.amt);
+    }
+  }
+  for (const m of of('reverse')) {
+    const Y = cutOut(m), n = m.j - m.i, W = Math.floor(Math.min(beat * 1.5, loop ? n0 / 2 : m.i));
+    if (W > F * 4 && m.amt > 0.02) {
+      // Suget: rummets efterklang baklänges, växer fram till ordet
+      const s = Math.min(n, Math.floor(rate * 0.5)), wet = await hallOf(Y.map((y) => y.slice(n - s)), W, rate);
+      let top = 0, peak = 0; for (let ch = 0; ch < 2; ch++) { for (let k = s; k < s + W; k++) top = Math.max(top, Math.abs(wet[ch][k])); for (const v of Y[ch]) peak = Math.max(peak, Math.abs(v)); }
+      const g = top ? m.amt * 0.75 * peak / top : 0;
+      for (let ch = 0; ch < 2; ch++) for (let k = 0; k < W; k++) X[ch][at(m.i - 1 - k)] += wet[ch][s + k] * g * (1 - k / W);
+    }
+    swap(m, (ch, k) => Y[ch][n - 1 - k]);
+  }
+  for (const m of of('stutter')) {
+    const Y = cutOut(m), s = Math.min(m.j - m.i, Math.max(F * 3, Math.round(STUTTERS[stutterStep(m.amt)] * beat))), w = Math.floor(rate * 0.002);
+    swap(m, (ch, k) => { const q = k % s; return Y[ch][q] * Math.min(1, q / w, (s - q) / w); });
+  }
+  for (const m of of('tape')) {
+    const Y = cutOut(m), n = m.j - m.i;
+    swap(m, (ch, k) => { const u = k / n, p = k - m.amt * k * u / 2, j = p | 0, f = p - j; return (Y[ch][j] * (1 - f) + (Y[ch][j + 1] || 0) * f) * (u > 0.8 ? 1 - m.amt * (u - 0.8) / 0.2 : 1); });
+  }
+  for (const m of of('double')) {
+    const b0 = Math.floor(rate * 0.04), n = m.j - m.i, Z = new Float32Array(b0 + n), Y = cutOut(m);
+    for (let k = 0; k < Z.length; k++) { const q = at(m.i - b0 + k); Z[k] = q >= 0 ? (X[0][q] + X[1][q]) / 2 : 0; }
+    swap(m, (ch, k) => {
+      const t = k / rate, p = b0 + k - rate * (ch ? 0.026 + 0.0045 * Math.sin(3.1 * t + 1) : 0.016 + 0.004 * Math.sin(4.3 * t)), j = p | 0, f = p - j;
+      return Y[ch][k] * (1 - 0.2 * m.amt) + (Z[j] * (1 - f) + (Z[j + 1] || 0) * f) * 0.85 * m.amt;
+    });
+  }
+  for (const m of of('throw')) {
+    const Y = cutOut(m), n = m.j - m.i, d = Math.round(beat * 0.75), y = new Float32Array(n), back = 0.45 + 0.2 * m.amt;
+    for (let k = 0; k < n; k++) y[k] = (Y[0][k] + Y[1][k]) / 2 * Math.min(1, k / F, (n - 1 - k) / F);
+    for (let r = 1, g = m.amt * 0.85; r < 16 && g > 0.02; r++, g *= back) {
+      let lp = 0, hp = 0; for (let k = 0; k < n; k++) { lp += (y[k] - lp) * 0.45; hp += (lp - hp) * 0.025; y[k] = lp - hp; }   // varje studs blir mörkare och tunnare
+      for (let k = 0; k < n; k++) { const q = at(m.i + r * d + k); if (q >= X[0].length) break; X[0][q] += y[k] * g * (r & 1 ? 1.15 : 0.5); X[1][q] += y[k] * g * (r & 1 ? 0.5 : 1.15); }
+    }
+  }
+  let [L, R] = X, top = 0;
+  for (let k = 0; k < L.length; k++) top = Math.max(top, Math.abs(L[k]), Math.abs(R[k]));
+  if (tail) {
+    let z = L.length - 1; while (z > n0 && Math.abs(L[z]) < 0.003 && Math.abs(R[z]) < 0.003) z--;
+    L = L.slice(0, z); R = R.slice(0, z);
+    const w = Math.min(z, Math.floor(rate * 0.25)); if (z > n0) for (let k = 0; k < w; k++) { L[z - 1 - k] *= Math.min(1, k / w); R[z - 1 - k] *= Math.min(1, k / w); }
+  }
+  const g = Math.max(1, top); if (top > 1) for (const p of [L, R]) for (let k = 0; k < p.length; k++) p[k] /= top;
+  return add({ ...plain(src), l: pack(L), r: pack(R), g, bl: src.l, br: src.r, bg: src.g || 1, paint: marks });
+}
+/* Monsterrösten räknas bara ut för den bit som behövs, och återanvänds medan man målar */
+let demonKeep = null;
+async function demonOf(c, a, b) {
+  const tune = c.snd ? c.snd.tune : 0, k = demonKeep;
+  if (k && k.of === c.l && k.tune === tune && k.key === S.key + S.mode && k.s0 <= a && k.s1 >= b) return k;
+  const snd = { tune, fx: { body: [1, 0], dirt: [0.3, 0] } }, rate = c.sr, dur = c.l.length / rate;
+  let s0 = 0, s1 = dur, sub = c;
+  if (!c.loop) {
+    s0 = Math.max(0, a - 0.5); s1 = Math.min(dur, b + 0.5);
+    const { dry, dg, pre, wet } = dryOf(c), d0 = Math.max(0, pre + s0 - 0.4), cut = (p, x, y) => p.slice(Math.floor(x * rate), Math.ceil(y * rate));
+    sub = { ...plain(c), l: cut(c.l, s0, s1), r: cut(c.r, s0, s1), dry: cut(dry, d0, pre + s1), dg, pre: pre + s0 - d0, wet };
+  }
+  const n = await renderSound(sub, snd); if (!n) return null;
+  assets.delete(n.id);
+  return (demonKeep = { of: c.l, tune, key: S.key + S.mode, s0, s1, l: n.l, r: n.r, g: n.g, sr: n.sr });
+}
+async function hallOf(Y, extra, rate) {
+  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, n = Y[0].length, off = new OC(2, n + extra + 128, rate);
+  const live = ctx; ctx = off;
+  try {
+    const b = off.createBuffer(2, n, rate); Y.forEach((y, ch) => b.getChannelData(ch).set(y));
+    const s = off.createBufferSource(), v = off.createConvolver(); v.normalize = true;
+    if (rate === sr) v.buffer = impulse('hall'); else { const i = off.createBuffer(1, rate, rate), d = i.getChannelData(0); for (let k = 0; k < rate; k++) d[k] = (Math.random() * 2 - 1) * Math.exp(-5 * k / rate); v.buffer = i; }
+    s.buffer = b; s.connect(v); v.connect(off.destination); s.start(0);
+  } finally { ctx = live; }
+  const o = await off.startRendering(); return [o.getChannelData(0), o.getChannelData(1)];
+}
+
 function clipUse(i, c) {
   if (!isClip(i) || !c) return;
   clipQuiet(i); clipData[i] = c; clipTouched[i] = true;
@@ -1185,7 +1298,7 @@ function hush() { if (heard) { const v = heard; heard = null; killSong(v); } }
 function hear(c, from = 0, len = 0) {
   if (!ready || !c) return;
   wake(); hush(); clipsQuiet(); if (S.playing) stop();
-  const src = ctx.createBufferSource(), g = gain(1, c.loop ? N.loopLevel : N.clips), v = heard = { src, g };
+  const src = ctx.createBufferSource(), g = gain(1, c.loop ? N.loopLevel : N.clips), v = heard = { src, g, from, loop: c.loop, t: now() + 0.005 };
   src.buffer = audioOf(c); src.connect(g);
   if (c.loop) { src.loop = true; src.loopEnd = c.loop; }
   src.onended = () => { src.disconnect(); g.disconnect(); if (heard === v) heard = null; emit('heard'); };
@@ -1769,7 +1882,8 @@ export const E = {
 
   loopTap, loopClear,
   loopVol(i, v) { if (!isLoop(i)) return; S.loops[i].vol = clamp(v, 0, 1.2); loopGain(i); changed(false); },
-  reSound, clipUse, songUse, dropAsset, hear, hush, hearing: () => !!heard, soundNow, clipAsset: (i) => (isClip(i) ? clipData[i] : null),
+  reSound, clipUse, songUse, dropAsset, hear, hush, hearing: () => !!heard, paintOn, unpainted, stutterStep,
+  hearTime() { if (!heard) return null; const t = heard.from + Math.max(0, now() - lat - heard.t); return heard.loop ? wrapLoop(t, heard.loop) : t; }, soundNow, clipAsset: (i) => (isClip(i) ? clipData[i] : null),
   songAdd, songAddLoop, songSet, songCopy, songDel, songSplit, songBeat, songMark, songUnmark, songUndo, songPlay, songSeek, songExport, songLen, blockEnd,
   songSnap(on) { S.song.snap = !!on; changed(); }, asset: (id) => assets.get(id) || null,
   clipTap, clipClear, clipUndo, clipVol, clipFromTake, clipsQuiet,

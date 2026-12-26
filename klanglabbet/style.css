@@ -199,7 +199,15 @@ svg { display: block; }
 .fxs .tile, .fxs .tile * { touch-action: none; } .fxs .one .dots { visibility: hidden; }
 .g3.foot { grid-template-columns: 1.25fr 1fr 1fr; }
 
+/* Måla */
+#pw { display: block; width: 100%; height: clamp(120px, 25dvh, 230px); border-radius: 9px; background: var(--well); } #pm { display: block; width: 100%; height: 30px; border-radius: 6px; background: var(--well); }
+.sbody #pw, .sbody #pm { touch-action: none; flex: none; }
+.pinfo { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; flex: none; } .sheet .pinfo .key { min-height: 40px; padding: 0 13px; font-size: 15px; flex: none; }
+.pal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; flex: none; } .sheet .pal .key { min-height: 46px; justify-content: flex-start; padding: 0 10px; gap: 8px; font-size: 15px; white-space: nowrap; }
+.pal i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); flex: none; } .sheet .pal .key[aria-pressed="true"] { background: var(--c); color: #14100c; box-shadow: 0 2px 0 var(--key-lo); } .pal [aria-pressed="true"] i { background: #14100c; }
+
 /* Låt */
+.device[data-tab="arr"] .soft button { padding: 0 7px; }
 .arr { grid-template-rows: minmax(0, 1fr) auto; }
 #tl { width: 100%; height: 100%; min-height: 0; border-radius: 9px; background: var(--well); touch-action: none; }
 .srcs { display: grid; grid-template-columns: 46px repeat(8, minmax(0, 1fr)); gap: 5px; } .srcs.loops { grid-template-columns: 46px repeat(4, minmax(0, 1fr)); }

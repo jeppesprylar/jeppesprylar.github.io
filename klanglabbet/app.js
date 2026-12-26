@@ -2,6 +2,7 @@
 import { E } from './engine.js';
 import { STYLES } from './sampler.js';
 import { makeTimeline } from './timeline.js';
+import { paintSheet } from './paint.js';
 import { h, setText, clamp, gesture, holdKey, fxTile, knob, sheet, sheetOpen } from './controls.js';
 
 const $ = (id) => document.getElementById(id);
@@ -396,6 +397,19 @@ function reSoundClip(i) {
   const orig = E.clipAsset(i); if (!orig) { say('Spela in på en knapp först.'); return; }
   reSoundSheet({ title: `Byt ljud på knapp ${i + 1}`, note: 'Välj ett ljud eller dra i rutorna.', asset: () => orig, use: (c) => E.clipUse(i, c), restore: () => E.clipUse(i, orig) });
 }
+function paintClip(i) {
+  const orig = E.clipAsset(i); if (!orig) { say('Spela in på en knapp först.'); return; }
+  E.clipsQuiet();
+  paintSheet({ S, E, queue, title: `Måla på knapp ${i + 1}`, orig, from: 0, to: Infinity, use: (c) => E.clipUse(i, c), restore: () => E.clipUse(i, orig) });
+}
+function paintBlock(id) {
+  const b = S.song.blocks.find((q) => q.id === id), orig = b && E.asset(b.a); if (!orig) return;
+  const len = b.len, spb = 60 / S.bpm; if (S.playing) E.stop(); E.songMark();
+  paintSheet({
+    S, E, queue, title: 'Måla på blocket', orig, from: orig.loop ? 0 : b.in, to: orig.loop ? orig.loop : b.in + len, grid: { t0: b.in - b.at * spb, step: spb / 4 },
+    use: (c) => E.songUse(id, c), restore: () => E.songUse(id, orig, len), done: () => E.songUnmark(),
+  });
+}
 function reSoundBlock(id) {
   const b = S.song.blocks.find((q) => q.id === id), orig = b && E.asset(b.a); if (!orig) return;
   const len = b.len; if (S.playing) E.stop(); E.songMark();
@@ -566,11 +580,11 @@ function softKeys() {
   const sets = {
     voice: () => [b('mode', '', micSheet)],
     arr: () => [
-      b('fx', 'BYT LJUD', () => reSoundBlock(line.selected())), b('copy', 'KOPIERA', line.copy), b('cut', 'DELA', line.split), b('del', 'TA BORT', line.remove),
+      b('fx', 'LJUD', () => reSoundBlock(line.selected())), b('paint', 'MÅLA', () => paintBlock(line.selected())), b('copy', 'KOPIERA', line.copy), b('cut', 'DELA', line.split), b('del', 'TA BORT', line.remove),
       b('undo', 'ÅNGRA', () => { if (!E.songUndo()) say('Det finns inget mer att ångra.'); line.check(); queue(); }),
       b('snap', '', () => { E.songSnap(!S.song.snap); say(S.song.snap ? 'Blocken fäster mot takten.' : 'Blocken går att lägga helt fritt.'); queue(); }), h('span', { class: 'gap' }),
       b('out', 'SPARA LÅT', saveSong)],
-    song: () => [b('mode', '', () => (S.mic === 'off' && micChosen ? startMic(micChosen, true) : micSheet())), b('fx', 'BYT LJUD', () => reSoundClip(ui.clip)), h('span', { class: 'gap' }), b('hush', 'TYST', () => E.clipsQuiet())],
+    song: () => [b('mode', '', () => (S.mic === 'off' && micChosen ? startMic(micChosen, true) : micSheet())), b('fx', 'BYT LJUD', () => reSoundClip(ui.clip)), b('paint', 'MÅLA', () => paintClip(ui.clip)), h('span', { class: 'gap' }), b('hush', 'TYST', () => E.clipsQuiet())],
     pads: () => [
       b('rev', 'BAKLÄNGES', () => { E.setPad(ui.sel, { rev: !S.pads[ui.sel].rev }); E.padHit(ui.sel, 1); queue(); }),
       h('span', { class: 'gap' }),
@@ -631,7 +645,7 @@ function render() {
     const sel = line.selected(), any = E.songLen() > 0;
     setText($('lcdL'), 'LÅT'); setText($('lcdM'), sel ? 'Block valt' : ''); setText($('lcdR'), any ? clock(E.songLen() * 60 / S.bpm) : '');
     setText($('tip'), any ? '' : S.clips.some((c) => c.state === 'ready') ? 'Tryck på en siffra så hamnar sången i låten. Tryck på översta raden för beat.' : 'Tryck på en siffra och sjung. Tryck igen när du är klar, och en gång till för att lägga den i låten.');
-    for (const k of ['fx', 'copy', 'cut', 'del']) soft[k].hidden = !sel;
+    for (const k of ['fx', 'paint', 'copy', 'cut', 'del']) soft[k].hidden = !sel;
     soft.undo.hidden = !any && !sel; soft.snap.hidden = !!sel || !any; soft.out.hidden = !!sel || !any;
     setText(soft.snap, S.song.snap ? 'FÄST PÅ' : 'FÄST AV'); press(soft.snap, S.song.snap);
   } else if (ui.tab === 'song') {
@@ -645,7 +659,7 @@ function render() {
     setText($('lcdL'), r >= 0 ? 'SPELAR IN' : 'SÅNG'); setText($('lcdM'), r >= 0 ? `Knapp ${r + 1}` : '');
     const its = r < 0 && E.clipAsset(ui.clip); setText($('lcdR'), its ? soundName(its.snd) : ui.sound || '');
     setText($('tip'), S.clips.every((c) => c.state === 'empty') ? 'Tryck på en knapp och sjung. Tryck igen när du är klar, sen spelar den upp.' : '');
-    setText(soft.mode, S.mic === 'off' ? 'SLÅ PÅ MICK' : MIC[S.mic] + ' ▾'); soft.mode.hidden = r >= 0; soft.fx.hidden = r >= 0 || !['ready', 'play'].includes(S.clips[ui.clip].state); soft.hush.hidden = !S.clips.some((c) => c.state === 'play');
+    setText(soft.mode, S.mic === 'off' ? 'SLÅ PÅ MICK' : MIC[S.mic] + ' ▾'); soft.mode.hidden = r >= 0; soft.fx.hidden = soft.paint.hidden = r >= 0 || !['ready', 'play'].includes(S.clips[ui.clip].state); soft.hush.hidden = !S.clips.some((c) => c.state === 'play');
   } else {
     tracks.forEach((t, i) => {
       const l = S.loops[i], txt = LOOPTXT[l.state]; t.el.dataset.s = l.state; setText(t.a.em, txt); setText(t.b.em, txt);
