@@ -9,17 +9,17 @@ const SR = 32000, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 // shot: [per sekund, längd s, ojämnhet, tonspridning, ökning], g: styrka
 export const TYPES = [
   { id: 'klassisk', name: 'Klassisk', pool: 'y62_66 y63_38 y121_04 y110_15 y245_41 y170_61 y54_00 big', dur: 2.1 },
-  { id: 'smygaren', name: 'Smygaren', pool: 'y207_29 y155_71 y85_83 y85_39', dur: 2.4, hp: 420, slow: .22, g: .55, r: 1.08, air: .5 },
+  { id: 'smygaren', name: 'Smygaren', pool: 'y207_29 y155_71 y85_83 y85_39', dur: 2.2, hp: 260, slow: .2, g: .55 },
   { id: 'blot', name: 'Blöt', pool: 'y91_18 y131_52 y252_11 y96_22 y0_00 y214_77 y234_76', dur: 2, wet: .55 },
-  { id: 'kulspruta', name: 'Kulspruta', pool: 'y131_52 y121_04 y63_38 y223_60 y76_21', dur: 1.9, shot: [11.5, .05, .06, .04, 0], r: 1.1 },
-  { id: 'trumpet', name: 'Trumpet', pool: 'y198_97 y106_43 y257_80 y285_54 buzz y80_31', dur: 1.8, r: 1.22, g: .9 },
-  { id: 'pipet', name: 'Pipet', pool: 'y198_97 y106_43 y257_80 buzz', dur: 1.1, r: 2.15, wob: .1, glid: .3, g: .7 },
-  { id: 'ballong', name: 'Ballong', pool: 'y257_80 y198_97 y285_54 y180_66', dur: 2.6, r: 1.6, wob: .22, glid: -.55, g: .8 },
-  { id: 'mullret', name: 'Mullret', pool: 'y211_56 y223_60 y84_97 y161_47 y280_38 y34_81', dur: 2.6, r: .78, bass: .5 },
-  { id: 'popcorn', name: 'Popcorn', pool: 'y45_69 y72_59 y94_25 y143_66 y136_25 y128_15 y272_13', dur: 2.3, shot: [6.5, .075, .8, .3, 0], r: 1.15 },
-  { id: 'bubbelbad', name: 'Bubbelbad', pool: 'water y91_18 y131_52', dur: 2.6, r: .85, lp: 1300, wet: 1.3, bass: .4, g: 1.5 },
-  { id: 'anglok', name: 'Ånglok', pool: 'y34_09 y193_47 y215_41 y155_71', dur: 3.6, shot: [2.7, .2, .03, .03, 2.6], air: .4 },
-  { id: 'jordbavning', name: 'Jordbävning', pool: 'y161_47 y170_61 y231_75 y280_38 y211_56', dur: 4, r: .52, bass: 1.3, wob: .05, g: 1.15 },
+  { id: 'kulspruta', name: 'Kulspruta', pool: 'y231_75 y252_11 y139_47 y102_67 y128_15', dur: 2.2 },
+  { id: 'trumpet', name: 'Trumpet', pool: 'y198_97 y106_43 y257_80 y285_54 buzz y80_31', dur: 1.8, r: 1.08, g: .9 },
+  { id: 'pipet', name: 'Pipet', pool: 'y257_80 y198_97 y180_66 buzz', dur: 1, r: 1.42, g: .8 },
+  { id: 'ballong', name: 'Ballong', pool: 'y180_66 y257_80 y285_54', dur: 2.4, r: 1.2, g: .85 },
+  { id: 'mullret', name: 'Mullret', pool: 'y211_56 y223_60 y84_97 y161_47 y280_38 y34_81', dur: 2.6, r: .88, bass: .35 },
+  { id: 'popcorn', name: 'Popcorn', pool: 'y45_69 y72_59 y94_25 y143_66 y136_25 y272_13 y107_47', dur: 2.2 },
+  { id: 'bubbelbad', name: 'Bubbelbad', pool: 'water y91_18 y131_52', dur: 2.4, r: .95, lp: 3200, wet: .8, bass: .3, g: 1.2 },
+  { id: 'pysande', name: 'Pysande', pool: 'y34_09 y193_47 y215_41 y155_71 y46_44', dur: 2 },
+  { id: 'jordbavning', name: 'Jordbävning', pool: 'y161_47 y170_61 y231_75 y280_38 y211_56', dur: 4, r: .78, bass: .7, g: 1.15 },
 ];
 const WET = 'water y131_52 y252_11 y96_22'.split(' ');
 
@@ -30,7 +30,7 @@ export function openBank(meta, buf) {
     c.e.forEach((e, i) => { const len = (i + 1 < c.e.length ? c.e[i + 1] : c.n) - e; let m = 0, at = 0, q = 0, n = Math.min(len, 640); for (let j = 1; j < n; j++) { const d = Math.abs(x[c.o + e + j] - x[c.o + e + j - 1]); if (d > m && j < Math.max(40, len * .6)) { m = d; at = j; } q += x[c.o + e + j] ** 2; } c.pk.push(at); c.en.push(Math.sqrt(q / n)); top = Math.max(top, c.en[i]); });
     c.hot = c.en.map((v, i) => v > top * .5 && i < c.e.length - 1 ? i : -1).filter(i => i >= 0); c.tone = c.hot.length > 3 ? c.hot : c.e.map((_, i) => i);
   }
-  return { x, by, pools: TYPES.map(t => t.pool.split(' ').map(n => by[n]).filter(Boolean)), wet: WET.map(n => by[n]).filter(Boolean) };
+  return { x, by, pools: TYPES.map(t => t.pool.split(' ').map(n => by[n]).filter(Boolean)), tones: meta.filter(c => c.t), wet: WET.map(n => by[n]).filter(Boolean) };
 }
 
 export class Prutt {
@@ -45,7 +45,7 @@ export class Prutt {
   start(bank, type, k, { power = .6, note = null, leak = false } = {}) {
     this.b = bank; this.ti = type; const p = this.p = TYPES[type] || TYPES[0];
     this.on = true; this.id = this.note = note; this.power = power; this.leak = leak; this.age = 0; this.rel = 0; this.rv = 1; this.gap = 0; this.tail = false;
-    this.cur = null; this.lv = 0; this.wob = 0; this.wobt = 0; this.alt = 0; this.lo = this.l1 = this.l2 = this.h1 = this.dc = this.dx = 0; this.tick = 0; this.sg = 1; this.sl = .09; this.ag = 1; this.osc = this.rnd() * 6; this.sincej = 0; this.shotn = 0; this.shotEnd = 1e9; this.nextShot = 0; this.base = null;
+    this.cur = null; this.lv = 0; this.wob = 0; this.wobt = 0; this.alt = 0; this.lo = this.l1 = this.l2 = this.h1 = this.dc = this.dx = 0; this.tick = 0; this.sg = 1; this.sl = .09; this.ag = 1; this.osc = this.rnd() * 6; this.sincej = 0; this.shotn = 0; this.shotEnd = 1e9; this.nextShot = 0; this.base = null; this.ur = 0;
     this.var = note == null ? Math.pow(2, this.gau() * .13) : 1; this.dv = 1 + this.gau() * .22;
     for (const g of this.gr) g.on = false;
     this.set(k); this.bout(true);
@@ -64,9 +64,10 @@ export class Prutt {
   pick(want) {
     let pool = this.b.pools[this.ti]; if (this.note == null && !this.leak && this.rnd() < (this.k.w - .5) * 1.3) pool = this.b.pools[2];
     if (this.leak) pool = this.b.pools[4];
+    if (this.note != null) { const own = pool.filter(c => this.b.tones.includes(c)); pool = own.length ? own : this.b.tones; }
     let best = null, bs = 1e9; const last = this.b.last || (this.b.last = []);
     for (const c of pool) {
-      const s = this.note != null ? Math.abs(Math.log2(440 * Math.pow(2, (this.note - 69) / 12) / (c.f * 1.25))) + (c.e.length < 14 ? 1.5 : 0) + (c.n < SR * .35 ? .6 : 0)
+      const s = this.note != null ? Math.abs(Math.log2(440 * Math.pow(2, (this.note - 69) / 12) / (SR / c.t[c.t.length >> 1] * 1.1))) + (c.n < SR * .35 ? .5 : 0) + this.rnd() * .35
         : Math.abs(Math.log2(c.n / SR / (this.p.r || 1) / want)) * .55 + this.rnd() * 1.3 + (last.includes(c.id) ? .8 : 0);
       if (s < bs) { bs = s; best = c; }
     }
@@ -81,7 +82,7 @@ export class Prutt {
     this.bd = first ? Math.min(left, Math.max(nat * 1.7, .6)) : Math.min(left + .1, nat);
     // slutet av inspelningen: där fladdren glesnar av sig själva
     const tl = Math.min(c.n * .38, SR * .45 * this.rate(), this.bd * .55 * SR * this.rate()); this.ts = c.e.findIndex(e => c.n - e < tl); if (this.ts < 0) this.ts = c.e.length - 1; this.tl = (c.n - c.e[this.ts]) / SR / this.rate();
-    if (this.note != null) { this.ni = (this.rnd() * c.tone.length * .3) | 0; this.nt = 0; this.i = c.tone[this.ni]; }
+    if (this.note != null) { this.a0 = Math.min(3, c.e.length >> 3); this.a1 = Math.max(this.a0 + 6, Math.floor(c.e.length * .74)); this.i = this.a0; }
     this.rem = 0; this.fresh = true;
   }
   shoot(first) {
@@ -105,31 +106,27 @@ export class Prutt {
       if (leftS <= this.tl) { this.tail = true; if (i < this.ts) { i = this.ts; jumped = true; } }
       else if (i >= this.ts || (this.sincej > 9 && (c.n - e[Math.min(i, e.length - 1)]) / SR / this.r < leftS * .8 && this.rnd() < .3)) { const j = c.j[Math.min(i, e.length - 1)] || []; const ok = j.filter(x => x < this.ts && !this.used.some(u => Math.abs(u - x) < 7)); if (ok.length) { i = ok[(this.rnd() * ok.length) | 0]; this.used.push(i); jumped = true; this.sincej = 0; } else if (i >= this.ts && this.ts > 5) { i = (this.rnd() * this.ts * .6) | 0; jumped = true; this.sincej = 0; } }
     }
-    if (m) {                                                          // på en ton: stanna en liten stund på varje fladder
-      const L = (i + 1 < e.length ? e[i + 1] : c.n) - e[i];
-      if ((this.nt += this.r * SR / (440 * Math.pow(2, (this.note - 69) / 12))) > Math.max(L, SR * (.03 + this.rnd() * .03))) { this.nt = 0; if (++this.ni >= c.tone.length) this.ni = (this.rnd() * c.tone.length * .5) | 0; i = c.tone[this.ni]; }
-      jumped = true;
-    }
+    if (m && i >= this.a1) { const j = (c.j[i] || []).filter(x => x >= this.a0 && x < this.a1 - 3); i = j.length ? j[(this.rnd() * j.length) | 0] : this.a0 + ((this.rnd() * (this.a1 - this.a0) * .4) | 0); jumped = true; }
     if (i >= e.length) return false;
     const len = (i + 1 < e.length ? e[i + 1] : c.n) - e[i];
     // avståndet till nästa fladder, räknat i inspelningens sampel
     let step = len, natural = true;
-    if (m) { const n = 440 * Math.pow(2, (this.note - 69) / 12); step = this.r * SR / n; natural = false; }
+    if (m) { const n = 440 * Math.pow(2, (this.note - 69) / 12); this.ur = n * c.t[i] / SR; this.r = this.ur; step = len; }
     else { const s = Math.pow(this.F, -.5); if (Math.abs(s - 1) > .03) { step = len * s; natural = false; } }
     this.alt ^= 1; const g = 1 - this.flab * (this.alt ? .75 : 0) * (.6 + .4 * Math.sin(this.osc));
     if (natural && !jumped && main && Math.abs(main.g - g) < .02 && !this.brk) main.left = len;
     else {
       const x = Math.min(48, len * .2);
       if (main) this.fade(main, natural ? x : clamp(main.over || x, x, step * 1.1));
-      const q = this.main = this.grain(c.o + e[i], natural ? len : Math.min(len, m ? Math.max(step, len * .6) : len), this.fresh ? 12 : m ? Math.min(20, step * .15) : x, x * 2, g); q.over = Math.max(x, len - step); if (m) q.p = c.o + Math.max(0, e[i] + c.pk[i] - 40); else if (i + 1 >= e.length) q.left = c.n - e[i];
+      const q = this.main = this.grain(c.o + e[i], natural ? len : Math.min(len, m ? Math.max(step, len * .6) : len), this.fresh ? 12 : m ? Math.min(20, step * .15) : x, x * 2, g); q.over = Math.max(x, len - step); if (i + 1 >= e.length) q.left = c.n - e[i];
     }
-    this.brk = !natural; this.fresh = false; this.i = m ? i : i + 1; this.rem += step; this.f = this.sr ? this.r * SR / step : 0; return true;
+    this.brk = !natural; this.fresh = false; this.i = i + 1; this.rem += step; this.f = this.sr ? this.r * SR / step : 0; return true;
   }
   ctl(n) {
     const dt = n / this.sr, p = this.p, m = this.note != null; this.age += dt; this.bt += dt; this.osc += dt * 23 * (.8 + this.rnd() * .4);
     if (this.rel) { this.rv -= dt / (m ? .07 : .045); if (this.rv <= 0) { this.rv = 0; this.on = false; } }
     if (!m && p.wob) { if (this.rnd() < dt * 5) this.wobt = this.gau() * p.wob * 1.6; this.wob += (this.wobt - this.wob) * Math.min(1, dt * 9); }
-    this.r = this.rate() * (m && this.age < .05 ? .93 + .07 * this.age / .05 : 1);
+    this.r = m ? this.ur || 1 : this.rate();
     this.P = m ? .75 : Math.pow(clamp(1 - this.age / (this.D + .1)), .6) * (.45 + .55 * this.power);
     this.env = (p.slow && !m ? clamp(this.age / p.slow) * clamp((this.D - this.age) / .5, .15, 1) : 1);
     if (p.shot && !this.leak) {
@@ -171,7 +168,7 @@ export class Prutt {
     }
   }
 }
-export const LEVEL = { klassisk: .9, smygaren: 1.7, blot: .8, bubbelbad: .62, jordbavning: .8, pipet: 1.1, popcorn: 1.1 };
+export const LEVEL = { klassisk: .9, smygaren: 1.7, blot: .8, bubbelbad: .62, jordbavning: .8, pipet: 1.1, popcorn: 1 };
 
 if (typeof registerProcessor === 'function') {
   registerProcessor('prutt', class extends AudioWorkletProcessor {
