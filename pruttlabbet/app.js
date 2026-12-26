@@ -20,12 +20,14 @@ function room(sec, dark, early, ring) {
   }
   const c = ctx.createConvolver(); c.normalize = false; c.buffer = b; return c;
 }
-const ROOMS = { Ute: [1, 0], Badrum: [.85, .5], Hiss: [.75, .62], Kyrka: [.7, .75] };
+const ROOMS = { Ute: [1, 0], Badrum: [.95, .26], Hiss: [.85, .42], Kyrka: [.8, .55] };
 async function boot() {
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
-  await ctx.audioWorklet.addModule('prutt.js');
+  const get = async n => { const r = await fetch(n); if (!r.ok) throw Error(n + ' ' + r.status); return r; };
+  const [meta, buf] = await Promise.all([get('fjartar.json').then(r => r.json()), get('fjartar.bin').then(r => r.arrayBuffer()), ctx.audioWorklet.addModule('prutt.js')]);
   node = new AudioWorkletNode(ctx, 'prutt', { numberOfInputs: 0, outputChannelCount: [2] });
+  node.port.postMessage({ c: 'bank', meta, buf }, [buf]);
   band = new AudioWorkletNode(ctx, 'band', { numberOfOutputs: 0 });
   const out = ctx.createDynamicsCompressor(); out.threshold.value = -9; out.ratio.value = 9; out.attack.value = .003; out.release.value = .12; out.knee.value = 6;
   const g = ctx.createGain(); g.gain.value = .88;
@@ -34,9 +36,11 @@ async function boot() {
   for (const [n, c] of Object.entries(defs)) { const a = wet[n] = ctx.createGain(); a.gain.value = 0; node.connect(a).connect(c).connect(out); }
   node.port.onmessage = ({ data: [n, P, u, f] }) => { S.live = { n, P, u, f }; track(); };
   band.port.onmessage = e => tape(e.data);
-  ready = true; setRoom(); knobs();
+  ready = true; setRoom(); knobs(); hint();
 }
-const booted = boot().catch(e => { console.error(e); say('Ljudet gick inte att starta. Ladda om sidan.'); });
+const fine = matchMedia('(pointer: fine)').matches, hint = () => { $('#fire span').textContent = ready ? (fine ? 'Håll in, eller använd mellanslag' : 'Håll in för att bygga tryck') : 'Laddar fjärtar …'; };
+hint();
+const booted = boot().catch(e => { console.error(e); say('Ljuden gick inte att ladda. Ladda om sidan.'); $('#fire span').textContent = 'Ljuden saknas'; });
 const wake = () => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); };
 for (const n of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(n, wake, { capture: true, passive: true });
 const send = m => { if (ready) node.port.postMessage(m); };
@@ -107,7 +111,7 @@ function build() {
 }
 async function up(fireIt = true) {
   if (!hold) return; const c = clamp((performance.now() - hold.t) / 2200); hold = null; S.charge = 0; fire.style.setProperty('--c', 0); fire.classList.remove('ner', 'full');
-  if (!fireIt) return send({ c: 'hold', on: false }); wake(); await booted; go(.1 + .9 * Math.pow(c, .8));
+  if (!fireIt) return send({ c: 'hold', on: false }); wake(); await booted; if (ready) go(.1 + .9 * Math.pow(c, .8));
   try { navigator.vibrate && navigator.vibrate(c > .6 ? [40, 20, 60, 20, 90] : 30); } catch {}
 }
 fire.onpointerdown = e => { fire.setPointerCapture(e.pointerId); down(); }; fire.onpointerup = () => up(); fire.onpointercancel = () => up(false); fire.oncontextmenu = e => e.preventDefault();
@@ -151,5 +155,6 @@ const KB = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, 
 addEventListener('keydown', e => { if (e.repeat && (e.code === 'Space' || e.key.toLowerCase() in KB)) return e.preventDefault(); if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'Space') { e.preventDefault(); down(); } const q = e.key.toLowerCase(); if (q in KB) { stopSong(); kOn('t' + e.code, KB[q]); } });
 addEventListener('keyup', e => { if (e.code === 'Space') { e.preventDefault(); up(); } kOff('t' + e.code); });
 const quit = () => { up(false); allOff(); stopSong(); }; addEventListener('blur', quit); document.addEventListener('visibilitychange', () => { if (document.hidden) quit(); });
-if (matchMedia('(pointer: fine)').matches) fire.querySelector('span').textContent = 'Håll in, eller använd mellanslag';
+$('#om').onclick = () => $('#kallor').showModal();
+$('#kallor').onclick = e => { if (e.target === e.currentTarget || e.target.tagName === 'BUTTON') e.currentTarget.close(); };
 paint(); plate($('#cv'), S, { change });

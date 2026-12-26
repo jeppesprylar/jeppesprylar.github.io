@@ -20,6 +20,7 @@
   <header>
     <a class="back" href="../" aria-label="Tillbaka till jeppesprylar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
     <h1>Pruttlabbet</h1>
+    <button id="om" type="button" aria-label="Om ljuden">?</button>
     <button id="share" type="button" disabled>Skicka prutten</button>
   </header>
   <section class="plate" aria-label="Genomskärning av kroppen">
@@ -35,6 +36,13 @@
     <div class="keys" id="keys"></div>
   </section>
 </main>
+<dialog id="kallor" aria-label="Om ljuden">
+  <h2>Riktiga fjärtar</h2>
+  <p>Allt du hör är byggt av inspelningar av riktiga fjärtar, klippta fladder för fladder och hopsatta på nytt varje gång.</p>
+  <p><a href="https://commons.wikimedia.org/wiki/File:425594_ylearkisto_farts-pieruja.wav" target="_blank" rel="noopener">Farts / pieruja</a> av Yle Arkisto, licens <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>. Klippt, utjämnad och bearbetad.</p>
+  <p><a href="https://archive.org/details/Designers-Choice-Collection-Farts" target="_blank" rel="noopener">The Designer’s Choice: Farts</a> av Nicholas A. Judy, CC0. Klippt och bearbetad.</p>
+  <button type="button">Stäng</button>
+</dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>
