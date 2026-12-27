@@ -1,4 +1,4 @@
-import { num } from './data.js?v=3';
+import { num } from './data.js?v=4';
 // Varje kort är en ren funktion av tiden, så förhandsvisning och färdig video blir identiska.
 export const W = 1080, H = 1920, BEAT = 60 / 140, BAR = BEAT * 4;
 const INK = '#17102b', TOMATO = '#ff4b2b', COBALT = '#2a3cff', LIME = '#d6ff3f', PINK = '#ff9be0', LILAC = '#c9b6ff', WHITE = '#fff', GREEN = '#0bbf72', YELLOW = '#ffc91f', NIGHT = '#0d0a2e';
@@ -121,6 +121,19 @@ const S = {
     scaled(W / 2, 1290, pop(at(t, BEAT * 2, 0.35)), () => { bubble(-440, -165, 880, 330, INK, 1, 90); T(D.name(p.id), 0, -50, { size: 190, max: 780, color: WHITE }); T(`fick ${num(p.laughs)} skrattreaktioner`, 0, 95, { size: 66, max: 780, color: YELLOW }); });
     label('Roligast i gruppen', t, INK, 290);
   },
+  reels(t, D) {
+    const r = D.R.reeler; fill('#7a2bff'); label(`Har delat flest ${r.word}`, t, WHITE, 300);
+    const C = [YELLOW, PINK, LIME, TOMATO, WHITE, GREEN], k = pop(at(t, 0.1, 0.35)), b = t / BEAT, s = Math.floor(b) + out(cl((b % 1) / 0.55));
+    scaled(W / 2, 755, k, () => {
+      g.fillStyle = INK; g.beginPath(); g.roundRect(-215, -350, 430, 700, 64); g.fill(); g.save(); g.beginPath(); g.roundRect(-191, -326, 382, 652, 44); g.clip();
+      for (let i = Math.floor(s) - 1; i < s + 2; i++) { const y = (i - s) * 652; g.fillStyle = C[((i % 6) + 6) % 6]; g.fillRect(-191, y - 326, 382, 653); g.fillStyle = INK; g.lineJoin = 'round'; g.beginPath(); g.moveTo(-48, y - 70); g.lineTo(72, y); g.lineTo(-48, y + 70); g.closePath(); g.fill(); g.beginPath(); g.roundRect(-160, y + 230, 190, 24, 12); g.roundRect(-160, y + 270, 120, 24, 12); g.fill(); }
+      g.restore();
+    }, Math.sin(t * 3) * 0.035);
+    T(D.name(r.p.id), W / 2, 1225, { size: 190, color: WHITE, k: pop(at(t, BEAT * 2, 0.35)) });
+    T(`${num(Math.round(r.n * out(at(t, BEAT * 3, BEAT * 3))))} ${r.word}`, W / 2, 1365, { size: 108, color: LIME, k: pop(at(t, BEAT * 3, 0.3)) });
+    const q = Math.round((100 * r.n) / r.all);
+    T(q >= 40 ? `Det är ${q} % av alla i gruppen` : r.second ? `Tvåa: ${D.name(r.second.id)} med ${num(r.second.n)}` : 'Ingen annan var ens nära', W / 2, 1480, { size: 60, color: WHITE, k: pop(at(t, BEAT * 6, 0.3)) });
+  },
   meddelande(t, D) {
     const m = D.best(); fill(PINK); label('Årets meddelande', t, INK, 330);
     const b = block(m.text, 780, 660, 104, 40), h = Math.max(190, b.h + 110), w = Math.min(920, Math.max(420, b.w + 130)), y = 830 - h / 2, open = BEAT * 2;
@@ -182,6 +195,7 @@ export const CARDS = [
   { id: 'natt', name: 'Nattugglan', bars: 3, mood: 'night', ok: (R) => !!R.night },
   { id: 'spoke', name: 'Spökaren', bars: 3, mood: 'ghost', ok: (R) => !!R.ghost },
   { id: 'rolig', name: 'Roligast i gruppen', bars: 3, mood: 'full', ok: (R) => !!R.funny },
+  { id: 'reels', name: 'Flest reels', bars: 3, mood: 'full', ok: (R) => !!R.reeler },
   { id: 'meddelande', name: 'Årets meddelande', bars: 3, mood: 'light', ok: (R) => R.best.length > 0 },
   { id: 'ord', name: 'Ord och emojis', bars: 3, mood: 'full', ok: (R) => R.words.length > 0 || R.emoji.length > 0 },
   { id: 'dodare', name: 'Konversationsdödaren', bars: 3, mood: 'flat', ok: (R) => !!R.killer },

@@ -1,7 +1,7 @@
-import { readFiles, yearsOf, analyse, num } from './data.js?v=3';
-import { CARDS, plan, length, draw, colorAt } from './scenes.js?v=3';
-import { render, decode, cutSong } from './music.js?v=3';
-import { make } from './video.js?v=3';
+import { readFiles, yearsOf, analyse, num } from './data.js?v=4';
+import { CARDS, plan, length, draw, colorAt } from './scenes.js?v=4';
+import { render, decode, cutSong } from './music.js?v=4';
+import { make } from './video.js?v=4';
 const $ = (id) => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
 let threads = [], th = null, R = null, P = [], off = new Set(), names = new Map(), titles = new Map(), bestAt = 0, noWord = new Set(), group = '';
@@ -75,7 +75,7 @@ async function create() {
 }
 $('file').onchange = async (e) => { await load([...e.target.files]); e.target.value = ''; };
 for (const n of ['dragover', 'dragleave', 'drop']) addEventListener(n, (e) => { e.preventDefault(); $('drop').classList.toggle('over', n === 'dragover'); if (n === 'drop' && !$('start').hidden) load([...e.dataTransfer.files]); });
-$('demo').onclick = async () => { const { demoFiles } = await import('./demo.js?v=3'); load(demoFiles(new Date().getMonth() < 2 ? new Date().getFullYear() - 1 : new Date().getFullYear())); };
+$('demo').onclick = async () => { const { demoFiles } = await import('./demo.js?v=4'); load(demoFiles(new Date().getMonth() < 2 ? new Date().getFullYear() - 1 : new Date().getFullYear())); };
 $('restart').onclick = () => { pause(); job?.abort(); if (!$('edit').hidden && threads.length > 1) show('pick'); else { threads = []; th = R = null; show('start'); } };
 // Som en story: tryck på sidorna för att bläddra, håll kvar för att pausa.
 const now = () => Math.max(0, P.findLastIndex((c) => pos >= c.start));

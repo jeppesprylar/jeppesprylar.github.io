@@ -1,5 +1,5 @@
-import { W, H, draw, length } from './scenes.js?v=3';
-import { mux } from './mp4.js?v=3';
+import { W, H, draw, length } from './scenes.js?v=4';
+import { mux } from './mp4.js?v=4';
 const FPS = 30;
 const bytes = (c) => { const b = new Uint8Array(c.byteLength); c.copyTo(b); return b; };
 const u8 = (d) => (ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength).slice() : new Uint8Array(d));

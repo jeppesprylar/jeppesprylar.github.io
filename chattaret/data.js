@@ -1,4 +1,4 @@
-import { listZip } from './zip.js?v=3';
+import { listZip } from './zip.js?v=4';
 
 /* ---------- Inläsning ---------- */
 
@@ -103,7 +103,7 @@ export function analyse(th, year, others = []) {
   const ms = th.msgs.filter((m) => m.t >= from && m.t < to);
   const P = new Map();
   const person = (n) => {
-    if (!P.has(n)) P.set(n, { id: n, n: 0, words: 0, photos: 0, voice: 0, shares: 0, night: 0, morning: 0, weekend: 0, laughs: 0, gives: 0, q: 0, caps: 0, emoji: 0, kills: 0, starts: 0, quick: [], streak: 0, days: new Set(), hours: Array(24).fill(0) });
+    if (!P.has(n)) P.set(n, { id: n, n: 0, words: 0, photos: 0, voice: 0, shares: 0, reels: 0, night: 0, morning: 0, weekend: 0, laughs: 0, gives: 0, q: 0, caps: 0, emoji: 0, kills: 0, starts: 0, quick: [], streak: 0, days: new Set(), hours: Array(24).fill(0) });
     return P.get(n);
   };
   const active = new Set(ms.map((m) => m.by));
@@ -116,7 +116,7 @@ export function analyse(th, year, others = []) {
   let run = 0, gap = null;
   ms.forEach((m, i) => {
     const p = person(m.by), d = new Date(m.t), h = d.getHours(), w = wordsOf(m.text), prev = ms[i - 1];
-    p.n++; p.words += w.length; p.photos += m.photo + m.video; p.voice += m.voice; p.shares += m.share; p.hours[h]++;
+    p.n++; p.words += w.length; p.photos += m.photo + m.video; p.voice += m.voice; p.shares += m.share; p.reels += m.reel; p.hours[h]++;
     if (h < 5) p.night++; if (h >= 5 && h < 8) p.morning++; if (d.getDay() % 6 === 0) p.weekend++;
     if (m.text.includes('?')) p.q++;
     if (/\p{Lu}{3}/u.test(m.text) && m.text === m.text.toUpperCase()) p.caps++;
@@ -156,9 +156,12 @@ export function analyse(th, year, others = []) {
   const peak = days.reduce((a, c, i) => (c > days[a] ? i : a), 0);
   const act = people.filter((p) => p.n);
   const night = top(act, (p) => p.night), kill = top(act, (p) => p.kills), fun = top(act, (p) => p.laughs);
+  // Saknar filen länkar till reels räknas alla delade inlägg i stället.
+  const isReel = S.reels >= 3, sk = isReel ? 'reels' : 'shares', sharer = top(act, (p) => p[sk]);
   const R = {
     group: th.title, year, total: ms.length, people, ...S, days, activeDays: days.filter(Boolean).length,
     night: night?.night >= 5 ? night : null, ghost: people.length > 2 ? people[people.length - 1] : null,
+    reeler: sharer?.[sk] >= 3 ? { p: sharer, n: sharer[sk], all: S[sk], word: isReel ? 'reels' : 'inlägg', second: act.filter((p) => p !== sharer && p[sk]).sort((a, b) => b[sk] - a[sk]).slice(0, 1).map((p) => ({ id: p.id, n: p[sk] }))[0] } : null,
     funny: fun?.laughs >= 3 ? fun : null, killer: kill?.kills >= 3 ? kill : null,
     best, words, emoji: ranked(emo).slice(0, 6), peak: { i: peak, n: days[peak], date: +new Date(year, 0, 1 + peak) }, gap: gap && gap.ms > 6 * HOUR ? gap : null,
   };
