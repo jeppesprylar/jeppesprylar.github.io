@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c9b6ff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Gör en video om året i er Instagram-grupp. Allt räknas ut i din egen webbläsare.">
+<title>Chattåret</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<header><a href="../" aria-label="Tillbaka till jeppesprylar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><b>Chattåret</b><button id="restart" type="button" hidden>Byt grupp</button></header>
+<main>
+  <section id="start">
+    <h1>Vem skrev mest, vem dödade samtalet och vem bara läste?</h1>
+    <p class="lead">Lägg in filen från Instagram så blir gruppens år en video på 45 sekunder.</p>
+    <label class="drop" id="drop"><input id="file" type="file" multiple accept=".zip,.json,application/zip,application/json"><strong>Välj filen från Instagram</strong><span>Zip-filen som den är. Har du fått flera, välj alla.</span></label>
+    <p id="status" role="status" aria-live="polite"></p>
+    <button class="line" id="demo" type="button">Prova med en påhittad grupp</button>
+    <p class="safe"><strong>Chatten stannar hos dig.</strong> Allt räknas ut i webbläsaren. Sidan är spärrad från att skicka något vidare och sparar ingenting.</p>
+    <details><summary>Så får du filen från Instagram</summary>
+      <ol><li>Öppna Instagram och gå till <b>Inställningar</b>, sedan <b>Kontocenter</b>.</li><li>Välj <b>Din information och dina behörigheter</b> och <b>Exportera din information</b>.</li><li>Välj att exportera till enheten och ta bara med <b>Meddelanden</b>.</li><li>Sätt datumen så att hela året kommer med.</li><li>Byt format till <b>JSON</b>. Med HTML går det inte.</li><li>Instagram hör av sig när filen är klar. Det kan ta allt från minuter till dagar.</li></ol>
+      <p>Menyerna kan heta lite olika. Krypterade chattar kan saknas i filen.</p></details>
+  </section>
+  <section id="pick" hidden><h1>Vilken grupp?</h1><ul id="threads"></ul></section>
+  <section id="edit" hidden>
+    <div class="stage">
+      <div class="phone"><canvas id="cv" width="540" height="960" role="img" aria-label="Förhandsvisning av videon"></canvas><button id="play" type="button" aria-label="Spela"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></button></div>
+      <div id="segs" role="group" aria-label="Hoppa till kort"></div>
+      <div class="out"><button class="go" id="make" type="button">Skapa videon</button><progress id="prog" max="1" value="0" hidden></progress><p id="mstat" role="status" aria-live="polite"></p><div id="done" hidden><button class="go" id="share" type="button">Dela</button><a class="line" id="save">Spara</a></div></div>
+    </div>
+    <div class="panel">
+      <div class="row"><label>Gruppens namn<input id="gname" maxlength="60"></label><label>År<select id="year"></select></label></div>
+      <label class="tick"><input type="checkbox" id="music" checked><span>Musik i videon</span></label>
+      <p class="hint">Stäng av den om du tänker lägga på en låt i Instagram.</p>
+      <h2>Kort</h2><p class="hint">Bocka ur det som inte ska med. Tryck på namnet för att se kortet.</p><ul id="cards"></ul>
+      <h2>Namn och titlar</h2><p class="hint">Byt till smeknamn, eller hitta på en bättre titel.</p><ul id="people"></ul>
+    </div>
+  </section>
+</main>
+<script type="module" src="app.js?v=1"></script>
+</body>
+</html>
