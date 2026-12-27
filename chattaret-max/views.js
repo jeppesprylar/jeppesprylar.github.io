@@ -1,20 +1,20 @@
-import { compute, awards, topWords, personality, ranked, streakOf, AWARDS } from './stats.js?v=1';
-import { phrases } from './phrases.js?v=1';
-import { h, face, icon } from './panels.js?v=1';
-import { num, dec, pct, dur, date, clock, dayDate, MONTHS, WD, monthName, shorten } from './fmt.js?v=1';
+import { compute, crew, awards, topWords, personality, ranked, streakOf, AWARDS } from './stats.js?v=2';
+import { phrases } from './phrases.js?v=2';
+import { h, face, icon } from './panels.js?v=2';
+import { num, dec, pct, dur, date, clock, dayDate, MONTHS, WD, monthName, shorten } from './fmt.js?v=2';
 const F = { num, dur }, HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')), msgs = (n) => num(n) + (n === 1 ? ' meddelande' : ' meddelanden');
 const share = (n, m) => Math.round((100 * n) / (m || 1));
 const hm = (s) => { const m = Math.round(s / 60); return m < 60 ? m + ' min' : `${Math.floor(m / 60)} h ${m % 60} min`; };
 
 // c: allt en vy behöver. c.S är urvalet, c.ever() samma chattar över hela historiken.
-export const contacts = (c, S = c.S) => { if (S.priv.length > 1) return S.priv.map((t) => { const id = [...t.th.members].find((p) => p !== c.me) || c.me; return { id, n: t.n, sent: t.sent, got: t.n - t.sent, t }; }); return S.people.filter((p) => S.people.length < 3 || p.id !== c.me).map((p) => ({ id: p.id, n: p.n })); };
+export const contacts = (c, S = c.S) => { if (S.priv.length > 1) return S.priv.map((t) => { const id = [...t.th.members].find((p) => p !== c.me) || c.me; return { id, n: t.n, sent: t.sent, got: t.n - t.sent, t }; }); return S.people.filter((p) => c.single || S.people.length < 3 || p.id !== c.me).map((p) => ({ id: p.id, n: p.n })); };
 const rankOf = (c, l, val, text, n = 5, sub) => { l = l.filter((x) => val(x) > 0).sort((a, b) => val(b) - val(a)).slice(0, n); const mx = l.length ? val(l[0]) : 1; return l.map((x) => ({ id: x.id, name: c.nm(x.id), go: x.id, value: text(val(x), x), pct: share(val(x), mx), sub: sub?.(x) })); };
 const textRank = (l, n = 8, w = (x) => x) => l.slice(0, n).map(([k, v]) => ({ name: w(k), value: num(v), pct: share(v, l[0][1]) }));
 const quoteOf = (c, m, extra) => m && { text: c.say(m, 400) || (m.voice ? 'Ett röstmeddelande' : m.photo ? 'En bild' : m.video ? 'En video' : 'Något som inte var text'), by: c.nm(m.by), date: date(m.t), extra };
 const period = (c) => (c.year === 'alla' ? 'hela historiken' : String(c.year));
 
 const tiles = (c) => { const S = c.S; return [
-  { icon: 'chat', label: 'meddelanden', value: num(S.n) }, { icon: 'person', label: 'kontakter', value: num(new Set(S.people.filter((p) => p.id !== c.me).map((p) => p.id)).size) }, { icon: 'group', label: 'gruppchattar', value: num(S.groups.length) }, { icon: 'image', label: 'bilder och videor', value: num(S.photo + S.video) },
+  { icon: 'chat', label: 'meddelanden', value: num(S.n) }, ...(c.single ? [{ icon: 'person', label: 'har skrivit', value: num(S.people.length) }, { icon: 'calendar', label: 'aktiva dagar', value: num(S.days.length) }] : [{ icon: 'person', label: 'kontakter', value: num(S.people.filter((p) => p.id !== c.me).length) }, { icon: 'group', label: 'gruppchattar', value: num(S.groups.length) }]), { icon: 'image', label: 'bilder och videor', value: num(S.photo + S.video) },
   { icon: 'reel', label: 'delade reels', value: num(S.reel) }, { icon: 'mic', label: 'röstmeddelanden', value: num(S.voice), sub: S.sec ? hm(S.sec) : '' }, { icon: 'link', label: 'andra länkar', value: num(S.link - S.reel) }, { icon: 'heart', label: 'reaktioner', value: num(S.reactions) }]; };
 export const bff = (c) => { const p = contacts(c).sort((a, b) => b.n - a.n)[0]; return p && { id: p.id, name: c.nm(p.id), go: p.id, value: num(p.n), a: p.t ? 'Ni skrev' : 'Skrev', b: p.t ? 'meddelanden till varandra' : 'meddelanden' }; };
 const ranks = (c, n = 5) => rankOf(c, contacts(c), (x) => x.n, (v) => msgs(v), n);
@@ -26,7 +26,7 @@ const avgDay = (S) => S.n / (S.days.length || 1);
 const records = (c, S) => { const p = S.peak, w = topWords(S.bag, c.everyday, 1, c.hide)[0], e = S.emo[0], b = contacts(c, S).sort((x, y) => y.n - x.n)[0]; return S.n ? [
   ['Flest på en minut', num(p.min.n), date(p.min.k * 6e4)], ['Flest på en timme', num(p.hour.n), `${dayDate(Math.floor(p.hour.k / 24))}, kl ${p.hour.k % 24}`], ['Flest på ett dygn', num(p.day.n), dayDate(p.day.k)], ['Flest på en vecka', num(p.week.n), 'från ' + dayDate(p.week.k)], ['Flest på en månad', num(p.month.n), monthName(p.month.k)], ['Flest på ett år', num(p.year.n), String(p.year.k)],
   ['Längsta meddelandet', S.longest ? num(S.longest.len) + ' tecken' : '–', S.longest && c.nm(S.longest.m.by)], ['Längsta samtalet', S.longSession ? dur(S.longSession.ms) : '–', S.longSession && c.tt(S.longSession.th)], ['Längsta chattstreaken', S.chatStreak ? num(S.chatStreak.s.n) + ' dagar' : '–', S.chatStreak && c.tt(S.chatStreak.t.th)], ['Längsta uppehållet', S.gap ? dur(S.gap.ms) : '–', S.gap && date(S.gap.a.t)],
-  ['Mest använda ordet', w ? w[0] : '–', w && num(w[1]) + ' gånger'], ['Mest använda emojin', e ? e[0] : '–', e && num(e[1]) + ' gånger'], ['Mest aktiva kontakten', b ? c.nm(b.id) : '–', b && msgs(b.n)]] : []; };
+  ['Mest använda ordet', w ? w[0] : '–', w && num(w[1]) + ' gånger'], ['Mest använda emojin', e ? e[0] : '–', e && num(e[1]) + ' gånger'], [c.single ? 'Flitigast' : 'Mest aktiva kontakten', b ? c.nm(b.id) : '–', b && msgs(b.n)]] : []; };
 
 export const quotes = (c) => {
   const S = c.S, ok = S.msgs.filter((m) => m.text.length > 12 && m.text.length < 180 && m.w.length > 2 && !/https?:/.test(m.text)), fun = S.msgs.filter((m) => m.text).reduce((b, m) => { const n = m.react.filter((r) => /😂|🤣|😆|💀/u.test(r.e)).length; return n > (b?.n || 0) ? { m, n } : b; }, null), txt = S.msgs.filter((m) => m.text);
@@ -42,7 +42,7 @@ V.oversikt = (c) => { const S = c.S; return [
   { id: 'aktiva', title: S.priv.length > 1 ? 'Mest aktiva kontakter' : 'Mest aktiva', kind: 'rank', data: ranks(c), w: 4 },
   { id: 'bff', title: S.priv.length > 1 ? 'Din bästis i chatten' : 'Flitigast i chatten', kind: 'bff', data: bff(c), w: 3, cls: 'gold' },
   { id: 'timme', title: 'Aktivitet per timme', kind: 'bars', data: { labels: HOURS, values: S.hours, step: 3 }, w: 5 },
-  { id: 'kort', title: `${c.year === 'alla' ? 'Allt' : c.year} i siffror`, kind: 'kv', w: 4, cls: 'tall', data: [['Skickade', num(S.sent)], ['Mottagna', num(S.n - S.sent)], ['Ord', num(S.words)], ['Tecken', num(S.chars)], ['Olika ord', num(S.unique)], ['Aktiva dagar', num(S.days.length)], ['Per aktiv dag', num(avgDay(S))], ['Vanlig svarstid', S.reply.median ? dur(S.reply.median) : '–'], ['Längsta sviten', num(S.streak.n) + ' dagar'], ['Snittlängd', dec(S.words / (S.msgs.filter((m) => m.text).length || 1)) + ' ord'], ['Första meddelandet', S.first ? date(S.first.t) : '–'], ['Senaste meddelandet', S.last ? date(S.last.t) : '–']] },
+  { id: 'kort', title: `${c.year === 'alla' ? 'Allt' : c.year} i siffror`, kind: 'kv', w: 4, cls: 'tall', data: [...(c.single ? [['Har skrivit', num(S.people.length)], ['Samtal', num(S.sessions)]] : [['Skickade', num(S.sent)], ['Mottagna', num(S.n - S.sent)]]), ['Ord', num(S.words)], ['Tecken', num(S.chars)], ['Olika ord', num(S.unique)], ['Aktiva dagar', num(S.days.length)], ['Per aktiv dag', num(avgDay(S))], ['Vanlig svarstid', S.reply.median ? dur(S.reply.median) : '–'], ['Längsta sviten', num(S.streak.n) + ' dagar'], ['Snittlängd', dec(S.words / (S.msgs.filter((m) => m.text).length || 1)) + ' ord'], ['Första meddelandet', S.first ? date(S.first.t) : '–'], ['Senaste meddelandet', S.last ? date(S.last.t) : '–']] },
   { id: 'veckodag', title: 'Aktivitet per veckodag', kind: 'bars', data: { labels: WD, values: S.wd }, w: 4 },
   { id: 'emojis', title: 'Toppemojis', kind: 'emoji', data: S.emo.slice(0, 10), w: 4 },
   { id: 'manad', title: 'Aktivitet per månad', kind: 'area', data: monthly(c), w: 8 },
@@ -107,7 +107,7 @@ V.tidslinje = (c) => { const S = c.S, ys = [...new Set(S.days.map((d) => new Dat
   { id: 'kal', title: 'Året dag för dag', kind: 'heat', data: { map: S.heat, years: ys }, w: 12 }, { id: 'kurva', title: 'Månad för månad', kind: 'area', data: monthly(c), w: 7 }, { id: 'vt', title: 'När på veckan', kind: 'grid', data: { rows: S.gridHW }, noshare: true, w: 5 },
   { id: 'dygn', title: 'Dygnets delar', kind: 'meter', w: 6, data: [['🌅', 'Morgon, 5 till 10', 5, 10], ['☀️', 'Dag, 10 till 17', 10, 17], ['🌆', 'Kväll, 17 till 24', 17, 24], ['🌙', 'Natt, 0 till 5', 0, 5]].map(([icon, label, a, b]) => ({ icon, label, pct: share(S.hours.slice(a, b).reduce((x, y) => x + y, 0), S.n) })) },
   { id: 'topp', title: 'Topparna', kind: 'kv', w: 6, data: S.n ? [['Aktivaste dagen', dayDate(S.peak.day.k), msgs(S.peak.day.n)], ['Aktivaste veckan', 'från ' + dayDate(S.peak.week.k), msgs(S.peak.week.n)], ['Aktivaste månaden', monthName(S.peak.month.k), msgs(S.peak.month.n)], ['Aktivaste året', String(S.peak.year.k), msgs(S.peak.year.n)], ['Längsta sviten', num(S.streak.n) + ' dagar', `${dayDate(S.streak.from)} till ${dayDate(S.streak.to)}`], ['Längsta uppehållet', S.gap ? dur(S.gap.ms) : '–', S.gap && 'från ' + date(S.gap.a.t)]] : [] },
-  ...[...S.months].reverse().slice(0, 24).map((m) => { const who = ranked(m.by).filter(([id]) => id !== c.me)[0], w = topWords(m.bag, false, 3, c.hide).map((x) => x[0]), e = ranked(m.emo)[0], t = ranked(m.topics)[0]; return { title: monthName(m.k), kind: 'kv', w: 4, data: [['Meddelanden', num(m.n)], who && ['Skrev mest till dig', c.nm(who[0]), msgs(who[1])], w.length && ['Månadens ord', w.join(', ')], e && ['Månadens emoji', e[0]], t && ['Månadens ämne', t[0].name], ['Humör', m.pos + m.neg > 5 ? share(m.pos, m.pos + m.neg) + ' % positivt' : '–']].filter(Boolean) }; })]; };
+  ...[...S.months].reverse().slice(0, 24).map((m) => { const who = ranked(m.by).filter(([id]) => c.single || id !== c.me)[0], w = topWords(m.bag, false, 3, c.hide).map((x) => x[0]), e = ranked(m.emo)[0], t = ranked(m.topics)[0]; return { title: monthName(m.k), kind: 'kv', w: 4, data: [['Meddelanden', num(m.n)], who && [c.single ? 'Flitigast' : 'Skrev mest till dig', c.nm(who[0]), msgs(who[1])], w.length && ['Månadens ord', w.join(', ')], e && ['Månadens emoji', e[0]], t && ['Månadens ämne', t[0].name], ['Humör', m.pos + m.neg > 5 ? share(m.pos, m.pos + m.neg) + ' % positivt' : '–']].filter(Boolean) }; })]; };
 V.jamfor = (c) => {
   const m = c.cmp, opts = (l, v) => l.map(([k, t]) => h`<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${t}</option>`), ys = c.years.map((y) => [y, y]), ppl = c.S.people.slice(0, 60).map((p) => [p.id, c.nm(p.id)]);
   const list = m.mode === 'ar' ? ys : ppl; if (!list.some((x) => String(x[0]) === String(m.a))) m.a = list[1]?.[0] ?? list[0]?.[0]; if (!list.some((x) => String(x[0]) === String(m.b)) || m.a === m.b) m.b = list.find((x) => String(x[0]) !== String(m.a))?.[0] ?? m.a;
@@ -137,5 +137,18 @@ V.classic = (c) => {
     ${line((p) => p.laughs / p.n, (n, v) => `${n} tycker att allt är roligt och skrattar i ${pc(v)} av raderna.`, (n, v) => `${n} fnissar i ${pc(v)}.`)}${line((p) => p.run, (n, v) => `${n} höll monolog i ${num(v)} rader i sträck.`, (n, v) => `${n} pratade också med sig själv, ${num(v)} rader i rad.`)}${line((p) => p.words / p.n, (n, v) => `${n} skriver längst, i snitt ${dec(v)} ord per rad.`, (n, v) => `${n} klarar ${dec(v)}.`)}${line((p) => p.n / (p.words + 1), (n) => `${n} har inte mycket att säga, åtminstone inte med ord.`, (n) => `${n} är också sparsam.`)}${line((p) => p.hours.slice(0, 5).reduce((a, b) => a + b) / p.n, (n, v) => `Sover ${n} någonsin? ${pc(v)} skrevs mellan midnatt och fem.`, (n, v) => `${n} är också vaken, ${pc(v)}.`)}${line((p) => p.copy, (n, v) => `Det ekar här. ${n} sa samma sak som någon just sagt ${num(v)} gånger.`, (n, v) => `${n} härmades ${num(v)} gånger.`)}</ul>
     <h4>Flitigaste orden</h4><div class="scroll" tabindex="0"><table><thead><tr><th>#</th><th>Ord</th><th>Antal</th></tr></thead><tbody>${cloud(c, 10).map(([w, n], i) => h`<tr><td>${i + 1}</td><th scope="row">${w}</th><td>${num(n)}</td></tr>`)}</tbody></table></div>` }];
 };
+// Alla i gruppen med varsin titel, även de som bara läst.
+const members = (c) => { const S = c.S, t = c.thread; const l = crew(S, F).map((x) => [c.nm(x.id), x.award ? (c.lang === 'en' ? x.award.en : x.award.sv) : 'Statisten', x.award ? x.text : msgs(x.n)]); return l.concat([...(t?.members || [])].filter((id) => !S.P.get(id)?.n).map((id) => [c.nm(id), 'Smygläsaren', 'inte ett ord'])); };
+// Bildserien som skickas till gruppen. Allt kommer från c.S, alltså bara den valda chatten.
+export function deck(c) {
+  const S = c.S, q = topQuote(c), aw = awardList(c, true).filter((a) => a.who), want = ['talk', 'night', 'speed', 'reel', 'love', 'fun', 'swear', 'lost', 'photo', 'ice', 'emoji', 'copy'], m = members(c), pages = [], ins = V.ord(c).find((p) => p.id === 'intern').data; for (let i = 0; i < m.length; i += 10) pages.push(m.slice(i, i + 10));
+  return [
+    { name: 'Framsidan', kind: 'cover', data: { name: c.scopeName, year: c.year === 'alla' ? 'Hela historiken' : String(c.year), n: num(S.n), word: S.n === 1 ? 'meddelande' : 'meddelanden', sub: `${num(S.people.length)} har skrivit, ${num(S.days.length)} aktiva dagar` } },
+    { title: 'Mest aktiva', kind: 'rank', data: ranks(c, 7) }, ...pages.map((data, i) => ({ title: 'Alla i chatten', name: pages.length > 1 ? `Alla i chatten ${i + 1}` : 'Alla i chatten', kind: 'kv', data })),
+    { title: 'Hall of Fame', kind: 'awards', data: want.map((i) => aw.find((a) => a.id === i)).filter(Boolean).slice(0, 8) }, { title: 'Internskämt', kind: 'rank', data: ins }, { title: 'Orden ni tjatar om', kind: 'cloud', data: cloud(c, 24) }, { title: 'Toppemojis', kind: 'emoji', data: S.emo.slice(0, 9) },
+    q && { title: 'Årets citat', kind: 'quote', data: q.q }, { title: 'Rekordboken', kind: 'kv', data: records(c, S).filter((_, i) => i !== 5) }, { title: 'När ni är vakna', kind: 'bars', data: { labels: HOURS, values: S.hours, step: 3 } }, { title: 'Allt ni delade', kind: 'tiles', data: tiles(c).slice(3).filter((x) => x.value !== '0') }, { title: 'Det ni pratar om', kind: 'meter', data: topics(c, S, 6) },
+  ].filter((x) => x && !(Array.isArray(x.data) && !x.data.length)).map((x) => ({ name: x.title, ...x }));
+}
 export default V;
+export { members };
 export { topQuote, records, monthly, cloud, tiles, ranks, randomQuote, HOURS };

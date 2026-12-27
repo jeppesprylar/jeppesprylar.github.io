@@ -1,13 +1,14 @@
-import { readFiles, whoami } from './data.js?v=1';
-import { compute } from './stats.js?v=1';
-import { phrases } from './phrases.js?v=1';
-import V from './views.js?v=1';
-import { h, panel, icon } from './panels.js?v=1';
-import { still, can } from './paint.js?v=1';
-import { shorten } from './fmt.js?v=1';
-import { player } from './player.js?v=1';
+import { readFiles, whoami } from './data.js?v=2';
+import { compute } from './stats.js?v=2';
+import { phrases } from './phrases.js?v=2';
+import V from './views.js?v=2';
+import { h, panel, icon } from './panels.js?v=2';
+import { still, can } from './paint.js?v=2';
+import { shorten, num } from './fmt.js?v=2';
+import { player } from './player.js?v=2';
+import { sharer } from './share.js?v=2';
 const $ = (id) => document.getElementById(id), DAYMS = 864e5;
-const NAV = [['oversikt', 'Översikt', 'home'], ['wrapped', 'Wrapped', 'play'], ['classic', 'Classic Stats', 'table'], ['personer', 'Personer', 'person'], ['grupper', 'Grupper', 'group'], ['ord', 'Ord och emojis', 'smile'], ['samtal', 'Samtal och ton', 'talk'], ['medier', 'Medier', 'image'], ['fame', 'Hall of Fame', 'trophy'], ['rekord', 'Rekord', 'crown'], ['citat', 'Citat', 'quote'], ['tidslinje', 'Tidslinje', 'calendar'], ['jamfor', 'Jämför', 'swap'], ['installningar', 'Inställ\u00adningar', 'gear']];
+const NAV = [['oversikt', 'Översikt', 'home'], ['wrapped', 'Wrapped', 'play'], ['dela', 'Dela', 'share'], ['classic', 'Classic Stats', 'table'], ['personer', 'Personer', 'person'], ['grupper', 'Grupper', 'group'], ['ord', 'Ord och emojis', 'smile'], ['samtal', 'Samtal och ton', 'talk'], ['medier', 'Medier', 'image'], ['fame', 'Hall of Fame', 'trophy'], ['rekord', 'Rekord', 'crown'], ['citat', 'Citat', 'quote'], ['tidslinje', 'Tidslinje', 'calendar'], ['jamfor', 'Jämför', 'swap'], ['installningar', 'Inställ\u00adningar', 'gear']];
 const ALIAS = 'Glada Grävlingen,Lömska Lodjuret,Trötta Tapiren,Hala Hajen,Busiga Bävern,Fina Fladdermusen,Sura Svanen,Kaxiga Kaninen,Modiga Musen,Pigga Pingvinen,Dansande Delfinen,Vilda Vesslan,Lata Lamadjuret,Rara Räven,Envisa Ekorren,Arga Alpackan,Coola Koalan,Nyfikna Näbbdjuret,Jäktade Jaguaren,Ystra Yaken,Uttråkade Ugglan,Oroliga Ostronet,Tappra Tranan,Heta Hamstern,Ivriga Igelkotten,Mystiska Mården,Sköna Sköldpaddan,Vresiga Vargen,Kloka Krokodilen,Bleka Björnen'.split(',');
 let threads = [], cache = new Map(), memo = new Map(), shown = [], first = new Map(), alias = new Map(), tAlias = new Map(), scrubRe = null, play = null, rnd = 1;
 const c = { year: 'alla', scope: 'alla', view: 'oversikt', person: null, me: '', lang: 'sv', anon: false, everyday: false, withMe: false, off: new Set(), cmp: { mode: 'ar', a: null, b: null } };
@@ -34,6 +35,7 @@ Object.defineProperty(c, 'S', { get: () => (c.year === 'alla' ? c.ever() : c.for
 c.halves = () => lazy('halv', () => { const S = c.S, m = (S.first.t + S.last.t) / 2; return { a: compute(inScope(), c.me, S.from, m), b: compute(inScope(), c.me, m, S.to) }; });
 c.phrases = () => lazy('fras', () => phrases(c.S.msgs, [], { minWho: 1, plain: true, max: 12 }));
 c.insider = () => lazy('intern', () => { const S = c.S, seen = new Set(), l = S.chats.slice(0, 5).flatMap((x) => { const t = x.th, o = threads.filter((q) => q !== t).flatMap((q) => q.msgs.slice(-6000)); return o.length < 500 ? [] : phrases(t.msgs.filter((m) => m.t >= S.from && m.t < S.to), o, { max: 4 }).map((p) => ({ ...p, th: t })); }); return l.sort((a, b) => b.c - a.c).filter((x) => !seen.has(x.w) && seen.add(x.w)); });
+Object.defineProperty(c, 'thread', { get: () => threads[+c.scope] || null }); Object.defineProperty(c, 'single', { get: () => !!threads[+c.scope] });
 Object.defineProperty(c, 'scopeName', { get: () => ({ alla: 'alla chattar', priv: 'privata chattar', grupp: 'gruppchattar' })[c.scope] || c.tt(threads[+c.scope]) });
 
 /* ---------- Sidan ---------- */
@@ -44,15 +46,16 @@ function filters() {
   $('scope').innerHTML = h`<option value="alla">Alla chattar</option>${pr.length > 1 && gr.length > 0 && h`<option value="priv">Bara privata</option><option value="grupp">Bara grupper</option>`}${gr.length > 0 && h`<optgroup label="Grupper">${gr.map(o)}</optgroup>`}${pr.length > 0 && h`<optgroup label="Personer">${pr.map(o)}</optgroup>`}`; $('year').value = c.year; $('scope').value = c.scope;
 }
 function nav() {
-  const b = ([id, t, i], cls = '') => h`<button type="button" class="${cls}" data-view="${id}" ${c.view === id ? 'aria-current=page' : ''}>${icon(i)}<span>${t}</span></button>`, main = ['oversikt', 'wrapped', 'personer', 'fame'];
+  const b = ([id, t, i], cls = '') => h`<button type="button" class="${cls}" data-view="${id}" ${c.view === id ? 'aria-current=page' : ''}>${icon(i)}<span>${t}</span></button>`, main = ['oversikt', 'wrapped', 'fame', 'dela'];
   $('nav').innerHTML = h`${NAV.map((n) => b(n, main.includes(n[0]) ? 'main' : 'rest'))}<button type="button" class="more" id="more" aria-expanded="false" aria-controls="nav" ${main.includes(c.view) ? '' : 'data-on'}>${icon('more')}<span>Mer</span></button>`;
 }
 function render(top = true) {
   play?.stop(); play = null; nav(); const v = $('view'), S = c.S; v.className = 'v-' + c.view; const title = NAV.find((n) => n[0] === c.view)[1];
   if (!S.n && c.view !== 'installningar' && c.view !== 'jamfor') { shown = []; v.innerHTML = h`<h2>${title}</h2><section class="panel" style="--w:12"><p class="empty">Inga meddelanden här under ${c.year}. Välj en annan period eller chatt.</p></section>`; return; }
-  if (c.view === 'wrapped') { play = player(v, c, title); shown = []; } else { shown = V[c.view](c).filter(Boolean); if (c.view === 'grupper' && !shown.length) shown = [{ title: 'Gruppchattar', kind: 'rank', data: [], none: 'Inga grupper i det här urvalet.', w: 12 }]; v.innerHTML = h`<h2>${title}</h2><div class="grid">${shown.map(panel)}</div>`; }
+  if (c.view === 'dela') { play = sharer(v, c, threads); shown = []; } else if (c.view === 'wrapped') { play = player(v, c, title); shown = []; } else { shown = V[c.view](c).filter(Boolean); if (c.view === 'grupper' && !shown.length) shown = [{ title: 'Gruppchattar', kind: 'rank', data: [], none: 'Inga grupper i det här urvalet.', w: 12 }]; v.innerHTML = h`<h2>${title}</h2>${c.single && c.view === 'oversikt' && h`<p class="send"><button type="button" class="cta" data-view="dela">${icon('share')}Dela ${c.scopeName} ${c.year === 'alla' ? '' : c.year}</button></p>`}<div class="grid">${shown.map(panel)}</div>`; }
   if (top) scrollTo(0, 0);
 }
+function setScope(s) { c.scope = String(s); c.person = null; c.cmp.a = c.cmp.b = null; const t = c.thread; c.withMe = !!t; if (t && c.year !== 'alla' && !t.msgs.some((m) => m.y === c.year)) c.year = t.msgs[t.msgs.length - 1].y; filters(); }
 const go = (view) => { if (view === c.view) return scrollTo(0, 0); c.view = view; $('nav').classList.remove('open'); later(() => { render(); $('view').focus({ preventScroll: true }); }); };
 function reset() { cache.clear(); memo.clear(); setNames(); filters(); }
 
@@ -63,16 +66,21 @@ async function load(files) {
   try { threads = await readFiles([...files], (w, x) => ($('status').textContent = `Läser ${w} … ${Math.round(x * 100)} %`)); } catch (e) { console.warn(e.name); $('status').textContent = ERR[e.message] || 'Något gick fel när filen lästes. Prova att välja den igen.'; loading = false; return; }
   $('status').textContent = 'Räknar …'; await new Promise((r) => setTimeout(r, 30)); loading = false;
   c.me = whoami(threads); const ys = new Set(); c.firstEver = Infinity; for (const t of threads) { c.firstEver = Math.min(c.firstEver, t.msgs[0].t); for (const m of t.msgs) ys.add(m.y); } c.years = [...ys].sort((a, b) => b - a);
-  Object.assign(c, { year: c.years[0], scope: 'alla', view: 'oversikt', person: null, off: new Set(), cmp: { mode: 'ar', a: null, b: null } }); rnd = 1 + (Date.now() % 1e6); reset(); render(); $('status').textContent = ''; $('start').hidden = true; $('app').hidden = $('filter').hidden = false; document.body.classList.add('on');
+  Object.assign(c, { year: c.years[0], scope: 'alla', view: 'oversikt', person: null, off: new Set(), cmp: { mode: 'ar', a: null, b: null } }); rnd = 1 + (Date.now() % 1e6); reset(); $('status').textContent = ''; $('start').hidden = true; if (threads.length > 1) pick(); else open(0);
 }
+function pick() {
+  const row = (t) => h`<li><button type="button" data-open="${threads.indexOf(t)}"><b>${c.tt(t)}</b><span>${num(t.msgs.length)} ${t.msgs.length === 1 ? 'meddelande' : 'meddelanden'}</span></button></li>`, g = threads.filter((t) => t.group), p = threads.filter((t) => !t.group);
+  $('pick').innerHTML = h`<h2>Vad vill du göra?</h2><button type="button" class="drop all" data-open="alla"><strong>Alla mina chattar</strong><span>Hela statistiken, bara för dig.</span></button>${g.length > 0 && h`<h3>En grupp att dela med medlemmarna</h3><ul>${g.map(row)}</ul>`}${p.length > 0 && h`<details ${g.length ? '' : 'open'}><summary>En chatt mellan två</summary><ul>${p.map(row)}</ul></details>`}`; $('pick').hidden = false; scrollTo(0, 0);
+}
+function open(s) { setScope(s); c.view = 'oversikt'; later(() => { render(); $('pick').hidden = true; $('app').hidden = $('filter').hidden = false; document.body.classList.add('on'); }); }
 $('file').onchange = async (e) => { await load([...e.target.files]); e.target.value = ''; };
 for (const n of ['dragover', 'dragleave', 'drop']) addEventListener(n, (e) => { e.preventDefault(); $('drop').classList.toggle('over', n === 'dragover'); if (n === 'drop' && !$('start').hidden) load([...e.dataTransfer.files]); });
-$('demo').onclick = async () => { $('status').textContent = 'Hittar på ett konto …'; await new Promise((r) => setTimeout(r, 30)); const { demoFiles } = await import('./demo.js?v=1'); load(demoFiles()); };
+$('demo').onclick = async () => { $('status').textContent = 'Hittar på ett konto …'; await new Promise((r) => setTimeout(r, 30)); const { demoFiles } = await import('./demo.js?v=2'); load(demoFiles()); };
 $('filter').onsubmit = (e) => e.preventDefault();
-$('year').onchange = (e) => { c.year = e.target.value === 'alla' ? 'alla' : +e.target.value; later(() => render(false)); }; $('scope').onchange = (e) => { c.scope = e.target.value; c.person = null; c.cmp.a = c.cmp.b = null; c.withMe = threads[+c.scope]?.group || false; later(() => render(false)); };
+$('year').onchange = (e) => { c.year = e.target.value === 'alla' ? 'alla' : +e.target.value; later(() => render(false)); }; $('scope').onchange = (e) => { setScope(e.target.value); later(() => render(false)); };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.view) go(d.view); else if (d.go) { c.person = d.go; if (c.view === 'personer') later(() => render(false)); else go('personer'); } else if (d.share) saver(shown[+d.share]);
+  if (d.open) open(d.open); else if (d.scope) { setScope(d.scope); later(() => render()); } else if (d.view) go(d.view); else if (d.go) { c.person = d.go; if (c.view === 'personer') later(() => render(false)); else go('personer'); } else if (d.share) saver(shown[+d.share]);
   else if (d.cmp) { c.cmp = { mode: d.cmp, a: null, b: null }; later(() => render(false)); } else if (d.act === 'dice') render(false); else if (d.act === 'restart') { threads = []; reset(); $('app').hidden = $('filter').hidden = true; $('start').hidden = false; document.body.classList.remove('on'); $('view').innerHTML = ''; }
   else if (b.id === 'more') b.ariaExpanded = String($('nav').classList.toggle('open')); else if ('close' in d) $('saver').close();
 });

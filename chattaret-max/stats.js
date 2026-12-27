@@ -1,5 +1,5 @@
-import { STOP, COMMON, LAUGH } from './data.js?v=1';
-import { TOPICS, isPos, isNeg, swear, isLaugh, isAbbr, isNick, GREET, PRAISE, CONFUSED, HEART } from './lexicon.js?v=1';
+import { STOP, COMMON, LAUGH } from './data.js?v=2';
+import { TOPICS, isPos, isNeg, swear, isLaugh, isAbbr, isNick, GREET, PRAISE, CONFUSED, HEART } from './lexicon.js?v=2';
 const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
 export const SESSION = HOUR; // ett samtal är slut efter en timmes tystnad
 const count = (m, k, n = 1) => m.set(k, (m.get(k) || 0) + n);
@@ -122,7 +122,13 @@ export const AWARDS = [
 ].map(([id, sv, en, what, icon, f, fmt]) => ({ id, sv, en, what, icon, f, fmt }));
 export function awards(S, f, withMe = true) {
   const act = S.people.filter((p) => withMe || p.id !== S.me);
-  return AWARDS.map((a) => { const l = act.map((p) => [p, a.f(p, S)]).filter((x) => x[1] > 0).sort((x, y) => y[1] - x[1] || y[0].n - x[0].n); return { ...a, top: l.slice(0, 3).map(([p, v]) => ({ id: p.id, text: a.fmt(v, f) })) }; });
+  return AWARDS.filter((a) => a.id !== 'bestie' || S.priv.length).map((a) => { const l = act.map((p) => [p, a.f(p, S)]).filter((x) => x[1] > 0).sort((x, y) => y[1] - x[1] || y[0].n - x[0].n); return { ...a, top: l.slice(0, 3).map(([p, v]) => ({ id: p.id, text: a.fmt(v, f) })) }; });
+}
+// En egen titel till var och en: den utmärkelse där personen sticker ut mest mot snittet.
+export function crew(S, f) {
+  const cand = []; for (const a of AWARDS) { if (['bestie', 'silent', 'back'].includes(a.id)) continue; const v = S.people.map((p) => a.f(p, S)), mean = v.reduce((x, y) => x + y, 0) / (v.length || 1); if (mean > 0) S.people.forEach((p, i) => v[i] > 0 && cand.push({ p, a, v: v[i], s: Math.min(v[i] / mean, 5) })); }
+  cand.sort((x, y) => y.s - x.s); const used = new Set(), out = new Map(); for (const x of cand) if (!out.has(x.p.id) && !used.has(x.a.id)) { used.add(x.a.id); out.set(x.p.id, { award: x.a, text: x.a.fmt(x.v, f) }); }
+  return S.people.map((p) => ({ id: p.id, n: p.n, ...out.get(p.id) }));
 }
 // Chattpersonlighet: det som skiljer personen mest från snittet av alla i urvalet.
 const TRAITS = [['skriver mitt i natten', (p) => p.hours.slice(0, 5).reduce((a, b) => a + b) / p.n], ['är uppe före alla andra', (p) => p.hours.slice(5, 8).reduce((a, b) => a + b) / p.n], ['skriver långa utläggningar', (p) => p.words / p.n], ['håller det kort', (p) => p.n / (p.words + p.n)], ['frågar om allt', (p) => p.q / p.n], ['svär som en borstbindare', (p) => p.swear / p.n], ['skrattar åt det mesta', (p) => p.laughs / p.n], ['får andra att skratta', (p) => p.made / p.n], ['strör hjärtan', (p) => p.hearts / p.n], ['pratar emoji', (p) => p.emoji / p.n], ['SKRIKER GÄRNA', (p) => p.caps / p.n], ['skickar reels i stället för ord', (p) => p.reel / p.n], ['dokumenterar allt med bilder', (p) => (p.photo + p.video) / p.n], ['pratar hellre in än skriver', (p) => p.voice / p.n], ['svarar blixtsnabbt', (p) => (p.fast == null ? 0 : 1 / (p.fast + 20000))], ['tar god tid på sig att svara', (p) => p.fast || 0], ['ger beröm', (p) => p.praise / p.n], ['drar igång samtalen', (p) => p.starts / p.n], ['älskar utropstecken', (p) => p.bang / p.n], ['reagerar på allt', (p) => p.gives / p.n]];

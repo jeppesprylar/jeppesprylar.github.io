@@ -1,6 +1,6 @@
-import { I, LAUREL } from './icons.js?v=1';
-import { hue } from './panels.js?v=1';
-import { num, compact, MONTHS } from './fmt.js?v=1';
+import { I, LAUREL } from './icons.js?v=2';
+import { hue } from './panels.js?v=2';
+import { num, compact, MONTHS } from './fmt.js?v=2';
 // Allt ritas i 1080×1920 och är en ren funktion av tiden, så att bild, förhandsvisning och video blir lika.
 export const W = 1080, H = 1920;
 const FONT = '"Baloo 2","Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif', PINK = '#ff3fb4', VIO = '#8b5cff', CYAN = '#2fc4ff', GOLD = '#ffc24d', DIM = '#c3b8ea', MIX = [CYAN, '#7a6bff', '#b04bff', PINK, '#ff8a2b'];
@@ -12,7 +12,7 @@ export function T(str, x, y, { size = 60, max = 920, color = '#fff', align = 'ce
   g.save(); g.translate(x, y); g.rotate(rot); g.transform(1, 0, -slant, 1, 0, 0); g.scale(k, k); g.globalAlpha *= a; g.fillStyle = color; g.textAlign = align; setFont(s, w); g.fillText(str, 0, s * 0.31); g.restore(); return Math.min(m, max);
 }
 function wrap(str, max) { const L = []; let l = ''; for (let w of str.replace(/\s+/g, ' ').trim().split(' ')) { while (g.measureText(w).width > max) { let n = w.length; while (n > 1 && g.measureText(w.slice(0, n)).width > max) n--; if (l) L.push(l); l = ''; L.push(w.slice(0, n)); w = w.slice(n); } const x = l ? l + ' ' + w : w; if (l && g.measureText(x).width > max) { L.push(l); l = w; } else l = x; } if (l) L.push(l); return L; }
-export function block(str, x, y, maxW, maxH, size, o = {}) { let s = size, l; for (; ; s -= 4) { setFont(s); l = wrap(str, maxW); if (l.length * s * 1.12 <= maxH || s <= 34) break; } const n = Math.max(1, Math.floor(maxH / (s * 1.12))); if (l.length > n) { l = l.slice(0, n); l[n - 1] = l[n - 1].replace(/.{2}$/, '') + '…'; } l.forEach((q, i) => T(q, x, y + (i - (l.length - 1) / 2) * s * 1.12, { ...o, size: s, max: 4000 })); return l.length * s * 1.12; }
+export function block(str, x, y, maxW, maxH, size, o = {}) { let s = size, l; for (; ; s -= 4) { setFont(s); l = wrap(str, maxW); if (s <= 34 || (l.length * s * 1.12 <= maxH && (s <= 60 || str.split(/\s+/).every((q) => g.measureText(q).width <= maxW)))) break; } const n = Math.max(1, Math.floor(maxH / (s * 1.12))); if (l.length > n) { l = l.slice(0, n); l[n - 1] = l[n - 1].replace(/.{2}$/, '') + '…'; } l.forEach((q, i) => T(q, x, y + (i - (l.length - 1) / 2) * s * 1.12, { ...o, size: s, max: 4000 })); return l.length * s * 1.12; }
 const grad = (x0, y0, x1, y1, ...c) => { const q = g.createLinearGradient(x0, y0, x1, y1); c.forEach((v, i) => q.addColorStop(i / (c.length - 1), v)); return q; };
 const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); };
 function card(x, y, w, h, r = 36, a = 1) { g.save(); g.globalAlpha *= a; rr(x, y, w, h, r); g.fillStyle = 'rgba(18,10,52,.78)'; g.fill(); const s = grad(x, y, x + w, y + h, PINK, VIO, '#3f7bff'); g.strokeStyle = s; for (const [lw, q] of [[18, 0.1], [10, 0.16], [3.5, 1]]) { g.lineWidth = lw; g.globalAlpha = a * q; g.stroke(); } g.restore(); }
@@ -48,6 +48,9 @@ const K = {
   meter(d, t) { d = d.slice(0, 7); const h = Math.min(190, 1080 / d.length), y0 = 1000 - (h * d.length) / 2; card(60, y0 - 26, 960, h * d.length + 52); d.forEach((x, i) => { const a = at(t, 0.3 + i * 0.2, 0.3), y = y0 + h * (i + 0.5); if (a <= 0) return; g.save(); g.globalAlpha = a; T(x.icon, 150, y, { size: 76 }); T(x.label, 230, y - 28, { size: 50, align: 'left', max: 560 }); T(x.text ?? x.pct + ' %', 970, y - 28, { size: 50, align: 'right', color: GOLD, max: 200 }); meter(230, y + 22, 740, 22, ((x.bar ?? x.pct) / 100) * out(a)); g.restore(); }); },
   versus(d, t) { T(d.a, 300, 500, { size: 76, max: 400, color: CYAN }); T(d.b, 780, 500, { size: 76, max: 400, color: '#ff7acb' }); const l = d.rows.slice(0, 9), h = Math.min(125, 990 / l.length); card(60, 560, 960, h * l.length + 40); l.forEach(([k, a, b, fa, fb], i) => { const y = 580 + h * (i + 0.5), s = a + b || 1, q = out(at(t, 0.3 + i * 0.12, 0.4)); T(k, 540, y - 22, { size: 38, color: DIM, max: 420, w: 700 }); T(fa, 100, y - 22, { size: 46, align: 'left', max: 210 }); T(fb, 980, y - 22, { size: 46, align: 'right', max: 210 }); g.fillStyle = CYAN; rr(100, y + 16, (870 * a * q) / s, 14, 7); g.fill(); g.fillStyle = PINK; const w = (870 * b * q) / s; rr(980 - w, y + 16, w, 14, 7); g.fill(); }); },
 };
+// Framsidan när en enda chatt är vald: chattens namn är huvudsaken.
+export function cover(d, t = 99) { T('Chattåret MAX', W / 2, 360, { size: 84, slant: 0.12, color: '#ff9fdc', k: pop(at(t, 0, 0.3)) }); const k = pop(at(t, 0.25, 0.4)); if (k > 0) { g.save(); g.translate(W / 2, 760); g.scale(k, k); block(d.name, 0, 0, 940, 500, 210, { slant: 0.1 }); g.restore(); } T(d.year, W / 2, 1130, { size: 190, max: 900, color: GOLD, slant: 0.12, k: pop(at(t, 0.9, 0.35)) }); if (d.n) { T(`${d.n} ${d.word}`, W / 2, 1330, { size: 88 }); T(d.sub, W / 2, 1440, { size: 50, color: DIM }); } }
+K.cover = cover;
 export const can = (k) => !!K[k];
 export function paint(ctx, kind, data, t = 99) { g = ctx; K[kind](data, t); }
-export function still(cv, p, foota) { const c = cv.getContext('2d', { alpha: false }); c.save(); c.scale(cv.width / W, cv.height / H); back(c, 2, [...(p.title || '')].length); head(p.head || p.title, p.sub, 99); paint(c, p.kind, p.data, 99); foot(foota); c.restore(); }
+export function still(cv, p, foota) { const c = cv.getContext('2d', { alpha: false }); c.save(); c.scale(cv.width / W, cv.height / H); back(c, 2, [...(p.title || '')].length); if (p.title) head(p.title, p.sub, 99); paint(c, p.kind, p.data, 99); foot(foota); c.restore(); }

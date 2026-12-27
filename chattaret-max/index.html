@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="../fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <svg class="waves" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -29,6 +29,7 @@
     <ol><li>Öppna inställningarna i Instagram och tryck på <b>Meta-konto</b>. Hos en del heter det fortfarande Kontocenter.</li><li>Tryck på <b>Din information och dina behörigheter</b>.</li><li>Tryck på <b>Exportera din information</b> och sedan <b>Skapa export</b>.</li><li>Välj <b>Exportera till enhet</b>.</li><li>Ta bara med <b>Meddelanden</b>, och välj <b>Hela tiden</b> som datum så att alla år kommer med.</li><li>Byt format till <b>JSON</b>. Med HTML går det inte.</li><li>Tryck på <b>Starta export</b>. Du får ett mejl när filen är klar. Det kan ta allt från minuter till dagar.</li></ol>
     <p>Menyerna kan heta lite olika. Krypterade chattar kan saknas i filen. Öppna den helst på en dator om du har chattat i många år.</p></details>
 </section>
+<section id="pick" hidden></section>
 <div id="app" hidden>
   <nav id="nav" aria-label="Vyer"></nav>
   <main id="view" tabindex="-1"></main>
@@ -36,6 +37,6 @@
 <p id="busy" role="status" hidden>Räknar …</p>
 <dialog id="saver" aria-label="Spara som bild"><button class="ib x" type="button" data-close aria-label="Stäng"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><canvas id="pic" width="540" height="960" role="img" aria-label="Förhandsvisning av bilden"></canvas>
   <div class="seg" role="group" aria-label="Storlek"><button type="button" data-size="1" aria-pressed="true">Story</button><button type="button" data-size="2" aria-pressed="false">4K</button></div><div class="two"><button class="cta" id="psend" type="button">Dela</button><button class="line" id="psave" type="button">Spara</button></div><p id="pstat" role="status" aria-live="polite"></p></dialog>
-<script type="module" src="app.js?v=1"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>
