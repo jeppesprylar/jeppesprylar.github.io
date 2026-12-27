@@ -1,0 +1,12 @@
+const nf = new Intl.NumberFormat('sv-SE');
+export const num = (n) => nf.format(Math.round(n)).replace(/[\u00a0\u202f]/g, ' ');
+export const dec = (n, d = 1) => (Number.isFinite(n) ? n.toFixed(d).replace('.', ',') : '–');
+export const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0) + ' %';
+export const dur = (ms) => { const s = Math.round(ms / 1000), m = Math.round(s / 60), h = s / 3600; if (ms < 1000) return 'under en sekund'; if (s < 90) return s + (s === 1 ? ' sekund' : ' sekunder'); if (m < 90) return m + ' minuter'; if (h < 48) { const H = Math.floor(m / 60), M = m % 60; return H + ' h' + (M ? ` ${M} min` : ''); } return num(h / 24) + ' dagar'; };
+export const date = (t, o = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(t).toLocaleDateString('sv-SE', o);
+export const clock = (t) => new Date(t).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+export const dayDate = (d, o) => new Date(d * 864e5).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric', ...o, timeZone: 'UTC' });
+export const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'], LONGM = ['Januari', 'Februari', 'Mars', 'April', 'Maj', 'Juni', 'Juli', 'Augusti', 'September', 'Oktober', 'November', 'December'], WD = ['mån', 'tis', 'ons', 'tor', 'fre', 'lör', 'sön'];
+export const monthName = (k) => `${LONGM[k % 12]} ${Math.floor(k / 12)}`;
+export const compact = (n) => (n >= 1e4 ? Math.round(n / 1e3) + 'k' : n >= 1e3 ? dec(n / 1e3).replace(',0', '') + 'k' : String(Math.round(n)));
+export const shorten = (s, n) => { const a = [...s]; return a.length > n ? a.slice(0, n - 1).join('').trimEnd() + '…' : s; };
