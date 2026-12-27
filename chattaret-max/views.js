@@ -1,7 +1,7 @@
-import { compute, crew, awards, topWords, personality, ranked, streakOf, AWARDS } from './stats.js?v=3';
-import { phrases } from './phrases.js?v=3';
-import { h, face, icon } from './panels.js?v=3';
-import { num, dec, pct, dur, date, clock, dayDate, MONTHS, WD, monthName, shorten } from './fmt.js?v=3';
+import { compute, crew, awards, topWords, personality, ranked, streakOf, AWARDS } from './stats.js?v=4';
+import { phrases } from './phrases.js?v=4';
+import { h, face, icon } from './panels.js?v=4';
+import { num, dec, pct, dur, date, clock, dayDate, MONTHS, WD, monthName, shorten } from './fmt.js?v=4';
 const F = { num, dur }, HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')), msgs = (n) => num(n) + (n === 1 ? ' meddelande' : ' meddelanden');
 const share = (n, m) => Math.round((100 * n) / (m || 1));
 const hm = (s) => { const m = Math.round(s / 60); return m < 60 ? m + ' min' : `${Math.floor(m / 60)} h ${m % 60} min`; };

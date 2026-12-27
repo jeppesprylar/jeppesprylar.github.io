@@ -1,5 +1,5 @@
-import { I, LAUREL } from './icons.js?v=3';
-import { num, compact, dayDate, MONTHS, WD } from './fmt.js?v=3';
+import { I, LAUREL } from './icons.js?v=4';
+import { num, compact, dayDate, MONTHS, WD } from './fmt.js?v=4';
 // All text går genom h``, som gör chattens tecken ofarliga. Bara raw() släpps igenom som html.
 class Raw { constructor(s) { this.s = s; } toString() { return this.s; } }
 export const raw = (s) => new Raw(s);
