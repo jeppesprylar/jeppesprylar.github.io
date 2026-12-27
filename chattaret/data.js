@@ -1,4 +1,4 @@
-import { listZip } from './zip.js?v=4';
+import { listZip } from './zip.js?v=6';
 
 /* ---------- Inläsning ---------- */
 
@@ -85,6 +85,9 @@ export const yearsOf = (th) => {
 /* ---------- Statistik ---------- */
 
 const STOP = new Set(`aldrig alltid egentligen iallafall aldri och att det som en ett på är av för med till den har de inte om jag du vi ni han hon hen dom dem sig sin sitt sina min mitt mina din ditt dina vår vårt våra er ert era i å o e så men eller var vad när där här hur då nu man kan ska skall skulle vill ville får fick blir blev bli vara varit hade ha haft gör göra gjorde går gå gick kommer komma kom säger sa säga från upp ut in ner över under efter före vid hos mot mellan utan också bara även än ju väl nog typ liksom alltså kanske ja nej jo aa aha ok okej okay mm hm ah oj yes no nä näe nää jaha jag's mig dig honom henne oss alla allt någon något några ingen inget inga andra annan annat detta denna dessa vilken vilket vilka vem mycket mer mest lite få bra ser se såg tar ta tog finns måste borde lär tror vet veta tycker tänker tänkte känns själv igen redan sen sedan idag imorgon igår väldigt helt lika samma just precis faktiskt iaf iofs asså ba bah the a an and or but to of in on at is are was were be been it its it's this that these those you your we they he she his her i i'm im me my for with not no yes do does did don't dont can can't will would so if as by from up out just like get got have has had what when where who how there here then than too very ok okay all some any one via http https www com något hela lol haha hahaha hahahaha hehe hihi heh ha omg fan`.split(/\s+/));
+// Vardagsord som inte säger något om just den här gruppen.
+const COMMON = new Set(`måndag tisdag onsdag torsdag fredag lördag söndag måndagen tisdagen onsdagen torsdagen fredagen lördagen söndagen helgen helg vecka veckan veckor månad januari februari mars april maj juni juli augusti september oktober november december morgon morgonen kväll kvällen ikväll natt natten dag dagen dagar dagens år året timme timmar minut minuter minuten klockan tid tiden tider gång gången gånger ett två tre fyra fem sex sju åtta nio tio elva tolv tjugo hundra halv första andra tredje sista nästa förra hej hejsan hallå tjena morrn godmorgon godnatt tack tackar tackor grattis förlåt sorry snälla absolut visst självklart javisst japp jepp jajamen nope nice najs perfekt toppen grymt kul roligt rolig trevligt härligt skönt snyggt snygg fint fin fina bättre bäst bästa dåligt dålig sämre bara riktigt verkligen ganska rätt fel sant sanning klart klar klara färdig säkert säker troligen antagligen möjligt förmodligen ungefär nästan alldeles ens ändå annars dock därför eftersom medan innan sedan tills trots även istället tillsammans ensam borta hemma hem hemåt ute inne uppe nere framme fram tillbaka bort dit hit någonstans överallt alltihop allting ingenting någonting nånting nåt nån några nåra sån sådan såna sådana sånt sådant varandra egen eget egna hela halva båda bägge flera fler många massa massor mindre minst större störst stor stort stora liten litet små lilla lång långt långa kort korta gammal gamla ny nytt nya ung snabbt snabb snart strax direkt nyss tidigt tidigare sent senare senast sena ibland ofta oftast fortfarande hittills länge förut åka åker åkte åkt köra kör körde kört köpa köper köpte köpt äta äter åt ätit dricka dricker sova sover sov sovit jobba jobbar jobbade jobb jobbet skola skolan träffa träffas träffade ses sågs setts hänga hänger hängde hämta hämtar hämtade lämna lämnar lämnade skriva skriver skrev skrivit ringa ringer ringde läsa läser läste kolla kollar kollade kollat titta tittar tittade hitta hittar hittade hittat hör höra hörde hört prata pratar pratade fråga frågar frågade frågan svara svarar svarade svar skicka skickar skickade skickat visa visar visade använda använder börja börjar började börjat sluta slutar slutade slut sluta stanna stannar vänta väntar väntade behöva behöver behövde behövs bruka brukar brukade försöka försöker försökte hinna hinner hann hjälpa hjälper hjälp hoppas tyckte tyckt trodde trott visste mena menar menade betyder glömma glömde glömt minns kunde kunnat skulle velat fått blivit sagt gjort gått kommit tagit tagna gett ger ge gav lägga lägger la lagt sätta sätter satte sitta sitter satt stå står stod ligga ligger låg hålla håller höll låta låter lät känner kände känna leva lever fungerar funkar funkade funka spelar spela passar passa älskar älska gillar gilla vågar orkar orka slipper låta räcker kostar betala betalar folk människor person personer barn barnen mamma pappa kille tjej grej grejer grejen sak saker saken sätt sida bild bilder bilden film video länk länken mat maten kaffe pengar kronor hus huset bil bilen buss tåg telefon mobil mobilen problem idé plan plats platsen stan ställe ställe del delen nog precis exakt speciellt särskilt eventuellt annorlunda enda ena varje varför varifrån vars samt såklart givetvis gärna helst hellre tyvärr kvar igång iväg förbi redo trött sjuk hungrig glad ledsen arg good know think want need see come going time day today people really well yeah thanks thank love back make about could should now more much good only into over because first new right`.split(/\s+/));
+const POLITE = /grattis|födelsedag|god jul|gott nytt|god natt|god morgon|trevlig helg|tack (så|för)|tack snälla|hur mår|hur är läget|vad händer|vad gör/;
 const LAUGH = /^(😂|🤣|😹|😆|😅|💀|☠)/u;
 const PIC = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
 const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('sv', { granularity: 'grapheme' }) : null;
@@ -103,7 +106,7 @@ export function analyse(th, year, others = []) {
   const ms = th.msgs.filter((m) => m.t >= from && m.t < to);
   const P = new Map();
   const person = (n) => {
-    if (!P.has(n)) P.set(n, { id: n, n: 0, words: 0, photos: 0, voice: 0, shares: 0, reels: 0, night: 0, morning: 0, weekend: 0, laughs: 0, gives: 0, q: 0, caps: 0, emoji: 0, kills: 0, starts: 0, quick: [], streak: 0, days: new Set(), hours: Array(24).fill(0) });
+    if (!P.has(n)) P.set(n, { id: n, n: 0, words: 0, photos: 0, voice: 0, shares: 0, reels: 0, night: 0, morning: 0, weekend: 0, laughs: 0, gives: 0, q: 0, caps: 0, emoji: 0, kills: 0, starts: 0, emo: new Map(), quick: [], streak: 0, days: new Set(), hours: Array(24).fill(0) });
     return P.get(n);
   };
   const active = new Set(ms.map((m) => m.by));
@@ -111,7 +114,7 @@ export function analyse(th, year, others = []) {
   for (const n of [...th.people, ...active]) person(n);
 
   const nDays = Math.round((Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / DAY);
-  const days = Array(nDays).fill(0), bag = new Map(), users = new Map(), emo = new Map(), laughMsgs = [];
+  const days = Array(nDays).fill(0), emo = new Map();
   const S = { photos: 0, videos: 0, voice: 0, shares: 0, reels: 0, words: 0, reactions: 0 };
   let run = 0, gap = null;
   ms.forEach((m, i) => {
@@ -122,11 +125,7 @@ export function analyse(th, year, others = []) {
     if (/\p{Lu}{3}/u.test(m.text) && m.text === m.text.toUpperCase()) p.caps++;
     const di = dayIndex(m.t, year); days[di]++; p.days.add(di);
     S.photos += m.photo; S.videos += m.video; S.voice += m.voice; S.shares += m.share; S.reels += m.reel; S.words += w.length;
-    for (const e of emojis(m.text)) { count(emo, e); p.emoji++; }
-    for (const x of new Set(w)) {
-      if (x.length < 3 || STOP.has(x) || /^(ha|he|hi|a|h){3,}$/.test(x)) continue;
-      count(bag, x); if (!users.has(x)) users.set(x, new Set()); users.get(x).add(m.by);
-    }
+    for (const e of emojis(m.text)) { count(emo, e); count(p.emo, e); p.emoji++; }
     for (const r of m.react) {
       count(emo, plain(r.e)); S.reactions++;
       if (r.by && P.has(r.by)) P.get(r.by).gives++;
@@ -143,30 +142,67 @@ export function analyse(th, year, others = []) {
   const people = [...P.values()].sort((a, b) => b.n - a.n);
   for (const p of people) { p.quick.sort((a, b) => a - b); p.reply = p.quick.length >= 10 ? p.quick[p.quick.length >> 1] : null; p.days = p.days.size; }
 
-  // Gruppens ord: vanliga här, men ovanliga i dina andra chattar.
-  const bg = new Map(); let bgN = 0;
-  for (const o of others) if (o !== th) for (const m of o.msgs.slice(-8000)) { bgN++; for (const x of new Set(wordsOf(m.text))) if (bag.has(x)) count(bg, x); }
-  const minC = Math.max(3, Math.round(ms.length / 2500));
-  const words = [...bag].filter(([w, c]) => c >= minC && users.get(w).size > 1)
-    .map(([w, c]) => ({ w, c, s: bgN > 500 ? c * Math.max(0.05, Math.log((c / ms.length) / (((bg.get(w) || 0) + 2) / (bgN + 400)))) : c * Math.min(1.6, 0.7 + w.length / 12) }))
-    .sort((a, b) => b.s - a.s).slice(0, 12);
-
+  const { words, sayings } = language(ms, others.filter((o) => o !== th));
   const best = ms.filter((m) => m.react.length > 1 && m.text && m.text.length <= 220).sort((a, b) => b.react.length - a.react.length || a.text.length - b.text.length).slice(0, 12)
     .map((m) => ({ by: m.by, t: m.t, text: m.text, n: m.react.length, e: ranked(m.react.reduce((k, r) => (count(k, plain(r.e)), k), new Map())).slice(0, 4) }));
   const peak = days.reduce((a, c, i) => (c > days[a] ? i : a), 0);
   const act = people.filter((p) => p.n);
-  const night = top(act, (p) => p.night), kill = top(act, (p) => p.kills), fun = top(act, (p) => p.laughs);
+  const night = top(act, (p) => p.night), kill = top(act, (p) => p.kills), fun = top(act, (p) => p.laughs), emo1 = top(act, (p) => p.emoji);
   // Saknar filen länkar till reels räknas alla delade inlägg i stället.
   const isReel = S.reels >= 3, sk = isReel ? 'reels' : 'shares', sharer = top(act, (p) => p[sk]);
   const R = {
     group: th.title, year, total: ms.length, people, ...S, days, activeDays: days.filter(Boolean).length,
-    night: night?.night >= 5 ? night : null, ghost: people.length > 2 ? people[people.length - 1] : null,
+    night: night?.night >= 5 ? night : null, emojier: emo1?.emoji >= 3 ? { p: emo1, n: emo1.emoji, top: ranked(emo1.emo).slice(0, 7).map((x) => x[0]), second: act.filter((p) => p !== emo1 && p.emoji).sort((a, b) => b.emoji - a.emoji)[0] || null } : null, ghost: people.length > 2 ? people[people.length - 1] : null,
     reeler: sharer?.[sk] >= 3 ? { p: sharer, n: sharer[sk], all: S[sk], word: isReel ? 'reels' : 'inlägg', second: act.filter((p) => p !== sharer && p[sk]).sort((a, b) => b[sk] - a[sk]).slice(0, 1).map((p) => ({ id: p.id, n: p[sk] }))[0] } : null,
     funny: fun?.laughs >= 3 ? fun : null, killer: kill?.kills >= 3 ? kill : null,
-    best, words, emoji: ranked(emo).slice(0, 6), peak: { i: peak, n: days[peak], date: +new Date(year, 0, 1 + peak) }, gap: gap && gap.ms > 6 * HOUR ? gap : null,
+    best, words, sayings, emoji: ranked(emo).slice(0, 6), peak: { i: peak, n: days[peak], date: +new Date(year, 0, 1 + peak) }, gap: gap && gap.ms > 6 * HOUR ? gap : null,
   };
   titles(R);
   return R;
+}
+
+// Gruppens egna ord och uttryck: sådant som återkommer här men varken är vardagssvenska eller lika vanligt i de andra chattarna.
+function language(ms, others) {
+  const parts = (text) => text.split(/[.!?;:()\n]+/).map(wordsOf).filter((a) => a.length);
+  const docs = ms.filter((m) => m.text).map((m) => ({ by: m.by, day: new Date(m.t).toDateString(), parts: parts(m.text) }));
+  const back = others.flatMap((o) => o.msgs.slice(-8000)).filter((m) => m.text).map((m) => parts(m.text));
+  // Minst dubbelt så vanligt här som i de andra chattarna, om det finns tillräckligt att jämföra med.
+  const ours = (c, b) => back.length < 500 || c / docs.length > (2 * (b + 1)) / back.length;
+
+  const uni = new Map(), who = new Map(), bg = new Map();
+  for (const d of docs) for (const a of d.parts) for (const w of a) { count(uni, w); if (!who.has(w)) who.set(w, new Set()); who.get(w).add(d.by); }
+  for (const p of back) for (const a of p) for (const w of a) if (uni.has(w)) count(bg, w);
+  const min = Math.max(3, Math.round(docs.length / 2500));
+  const words = ranked(uni).filter(([w, c]) => c >= min && w.length > 2 && who.get(w).size > 1 && !STOP.has(w) && !COMMON.has(w) && !/^(ha|he|hi|a|h){3,}$/.test(w) && ours(c, bg.get(w) || 0)).slice(0, 40).map(([w, c]) => ({ w, c }));
+
+  // Två till sex ord i följd. En längre följd räknas bara om båda dess kortare delar är vanliga, så att stora chattar inte fyller minnet.
+  let prev = new Set([...uni].filter(([, c]) => c >= min).map(([w]) => w)); const found = new Map();
+  for (let n = 2; n <= 6 && prev.size; n++) {
+    const level = new Map();
+    for (const d of docs) {
+      const seen = new Set();
+      for (const a of d.parts) for (let i = 0; i + n <= a.length; i++) {
+        if (!prev.has(a.slice(i, i + n - 1).join(' ')) || !prev.has(a.slice(i + 1, i + n).join(' '))) continue;
+        const k = a.slice(i, i + n).join(' '); if (seen.has(k)) continue; seen.add(k);
+        let x = level.get(k); if (!x) level.set(k, x = { w: k, n, c: 0, whole: 0, by: new Map(), days: new Set() });
+        x.c++; count(x.by, d.by); x.days.add(d.day); if (a.length === n) x.whole++;
+      }
+    }
+    prev = new Set(); for (const [k, x] of level) if (x.c >= min) { prev.add(k); found.set(k, x); }
+  }
+  const cand = [...found.values()].filter((x) => {
+    const a = x.w.split(' '), own = a.filter((w) => !STOP.has(w)).length;
+    return own && (own > 1 || x.n > 2) && a.some((w) => !STOP.has(w) && !COMMON.has(w)) && new Set(a).size > 1 && x.by.size > 1 && x.days.size > 2 && !POLITE.test(x.w);
+  });
+  const want = new Set(cand.map((x) => x.w)), seenBack = new Map();
+  if (want.size) for (const p of back) { const s = new Set(); for (const a of p) for (let n = 2; n <= 6; n++) for (let i = 0; i + n <= a.length; i++) { const k = a.slice(i, i + n).join(' '); if (want.has(k)) s.add(k); } for (const k of s) count(seenBack, k); }
+  const score = (x) => { const a = x.w.split(' '), edge = STOP.has(a[0]) + STOP.has(a[a.length - 1]) * 2; return x.c * (1 + (2 * x.whole) / x.c) * (0.6 + x.n * 0.2) * (x.whole > x.c / 2 ? 1 : 0.65 ** edge); };
+  const sayings = [], has = (a, b) => ` ${a} `.includes(` ${b} `);
+  for (const x of cand.filter((x) => ours(x.c, seenBack.get(x.w) || 0)).map((x) => ({ ...x, s: score(x) })).sort((a, b) => b.s - a.s)) {
+    if (sayings.some((y) => has(x.w, y.w) || has(y.w, x.w))) continue;
+    const top = ranked(x.by)[0]; sayings.push({ w: x.w, c: x.c, by: top[0], n: top[1] }); if (sayings.length >= 20) break;
+  }
+  return { words, sayings };
 }
 
 const nf = new Intl.NumberFormat('sv-SE');
@@ -192,7 +228,7 @@ function titles(R) {
     ['Fåordigast', (p) => 1 / (p.words / p.n + 0.5), (p) => (p.words / p.n).toFixed(1).replace('.', ',') + ' ord per meddelande', 0.9, 'words'],
     ['Frågetecknet', (p) => p.q / p.n, (p) => num(p.q) + ' frågor', 1, 'q'],
     ['CAPS LOCK', (p) => p.caps / p.n, (p) => num(p.caps) + ' gånger i versaler', 1, 'caps'],
-    ['Emojifabriken', (p) => p.emoji / p.n, (p) => num(p.emoji) + ' emojis', 1, 'emoji'],
+    ['Emojifabriken', (p) => p.emoji, (p) => num(p.emoji) + ' emojis', 1, 'emoji'],
     ['Snabbskytten', (p) => (p.reply == null ? 0 : 1 / (p.reply + 5000)), (p) => 'svarar på ' + (p.reply < 9e4 ? Math.max(1, Math.round(p.reply / 1000)) + ' sekunder' : Math.round(p.reply / 6e4) + ' minuter'), 0.95],
     ['Monologen', (p) => p.streak, (p) => num(p.streak) + ' meddelanden i rad', 0.9],
     ['Inventarien', (p) => p.days, (p) => 'här ' + num(p.days) + ' dagar', 0.9],

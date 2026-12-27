@@ -5,7 +5,7 @@ export function demoFiles(year) {
   const pick = (a) => a[Math.floor(r() * a.length)];
   const who = [
     { n: 'Majken Påhitt', w: 30, night: 0.1, reel: 0.04 }, { n: 'Olle Exempel', w: 22, night: 0.5, reel: 0.05 }, { n: 'Samira Låtsas', w: 17, night: 0.08, reel: 0.42 },
-    { n: 'Frasse Testsson', w: 12, night: 0.12, reel: 0.03, voice: 0.2 }, { n: 'Tuva Fejk', w: 9, night: 0.05, reel: 0.02, photo: 0.3 }, { n: 'Åke Demo', w: 5, night: 0.02, reel: 0.02, long: 1 }, { n: 'Lo Hittepå', w: 0.12, night: 0, reel: 0 }];
+    { n: 'Frasse Testsson', w: 12, night: 0.12, reel: 0.03, voice: 0.2 }, { n: 'Tuva Fejk', w: 9, night: 0.05, reel: 0.02, photo: 0.3, emo: 0.6 }, { n: 'Åke Demo', w: 5, night: 0.02, reel: 0.02, long: 1 }, { n: 'Lo Hittepå', w: 0.12, night: 0, reel: 0 }];
   const sum = who.reduce((a, b) => a + b.w, 0), one = () => { let x = r() * sum; return who.find((p) => (x -= p.w) < 0) || who[0]; };
   const lines = ['vem tar med korven', 'padel på torsdag?', 'jag är sen igen', 'grillen är tänd nu', 'vem har min laddare', 'korv igen 🌭', 'det där var inte min idé', 'padel eller bastu?', 'bastu alla dagar i veckan', 'kan nån skjutsa', 'JAG SA JU DET', 'hahaha sluta', 'vi säger åtta så kommer alla nio', 'padelracket till salu, aldrig använt', 'bastun är varm', 'jag dör 😂', 'nej men grillen brinner', 'korven är slut', '❤️❤️', 'vad hände igår egentligen', 'tacos?', 'aldrig mer padel'];
   const long = 'Hej allihop, nu har jag tänkt igenom det här ordentligt och jag tycker att vi bokar stugan redan nu så att vi slipper samma kaos som förra sommaren.';
@@ -22,7 +22,7 @@ export function demoFiles(year) {
       if (x < p.reel) { o.content = bad(p.n + ' sent an attachment.'); o.share = { link: 'https://www.instagram.com/reel/x' + i + '/' }; }
       else if (r() < (p.voice || 0.01)) o.audio_files = [{ uri: 'a.m4a' }];
       else if (r() < (p.photo || 0.04)) o.photos = [{ uri: 'b.jpg' }];
-      else o.content = bad(p.long && r() < 0.6 ? long : pick(lines));
+      else o.content = bad((p.long && r() < 0.6 ? long : pick(lines)) + (r() < (p.emo || 0.04) ? ' ' + pick(['🎉', '🎉', '🎉', '✨', '🥳', '🫶', '🙈', '💃', '🌮']) : ''));
       if (r() < 0.16) o.reactions = [{ reaction: bad(r() < (p.n[0] === 'F' ? 0.95 : 0.45) ? '😂' : pick(['❤️', '🔥', '👍'])), actor: bad(pick(who).n) }];
       add(p, Math.round(t), o);
     }

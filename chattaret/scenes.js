@@ -1,4 +1,4 @@
-import { num } from './data.js?v=4';
+import { num } from './data.js?v=6';
 // Varje kort är en ren funktion av tiden, så förhandsvisning och färdig video blir identiska.
 export const W = 1080, H = 1920, BEAT = 60 / 140, BAR = BEAT * 4;
 const INK = '#17102b', TOMATO = '#ff4b2b', COBALT = '#2a3cff', LIME = '#d6ff3f', PINK = '#ff9be0', LILAC = '#c9b6ff', WHITE = '#fff', GREEN = '#0bbf72', YELLOW = '#ffc91f', NIGHT = '#0d0a2e';
@@ -146,11 +146,26 @@ const S = {
     }
   },
   ord(t, D) {
-    const w = D.words().slice(0, 5); fill(GREEN); label(w.length ? 'Orden ni tjatar om' : 'Gruppens emojis', t, WHITE, 300);
-    const C = [INK, LIME, WHITE, PINK, YELLOW], sz = [150, 118, 100, 88, 78]; let y = 430;
+    const w = D.words().slice(0, 6); fill(GREEN); label('Orden ni tjatar om', t, WHITE, 300);
+    const C = [INK, LIME, WHITE, PINK, YELLOW, LILAC], sz = [170, 140, 120, 104, 92, 84]; let y = 430;
     w.forEach((x, i) => { const s = fit(x.w, 640, sz[i]), side = i % 2 ? 1 : -1; setFont(s); const a = g.measureText(x.w).width, bw = a + 90, h = sz[i] * 1.25, bx = side < 0 ? 80 : W - 80 - bw; const n = num(x.c) + ' ggr';
       scaled(side < 0 ? bx : bx + bw, y + h, pop(at(t, BEAT * (0.5 + i * 0.75), 0.28)), () => { bubble(side < 0 ? 0 : -bw, -h, bw, h, C[i], side, 60); T(x.w, side * -bw / 2, -h / 2, { size: s, max: 2000, color: i ? INK : WHITE }); T(n, -side * (bw + 30), -h / 2, { size: 50, color: WHITE, align: side < 0 ? 'left' : 'right', max: 230 }); }); y += h + 34; });
-    D.R.emoji.slice(0, 5).forEach(([e], i, a) => T(e, W / 2 + (i - (a.length - 1) / 2) * 185, (w.length ? 1420 : 900) - Math.abs(Math.sin((t / BEAT) * 3.1416 + i * 0.6)) * 42, { size: 150, k: pop(at(t, BEAT * (4 + i * 0.25), 0.25)) }));
+  },
+  uttryck(t, D) {
+    const L = D.sayings().slice(0, 4), C = [INK, WHITE, YELLOW, TOMATO], n = L.length; fill(LILAC); label('Gruppens egna uttryck', t, INK, 300);
+    const step = Math.min(330, 1100 / Math.max(1, n)), y0 = 960 - (step * n) / 2, room = step - 84;
+    L.forEach((x, i) => { const side = i % 2 ? 1 : -1, y = y0 + i * step, b = block('”' + x.w[0].toUpperCase() + x.w.slice(1) + '”', 800, room - 36, [112, 100, 94, 88][i], 44), w = b.w + 110, h = Math.min(room, Math.max(130, b.h + 56)), k = pop(at(t, BEAT * (0.5 + i * 1.25), 0.3));
+      scaled(side < 0 ? 80 : W - 80, y + h, k * (1 + kick(t) * 0.012), () => { bubble(side < 0 ? 0 : -w, -h, w, h, C[i], side, 70); lines(b, (-side * w) / 2, -h / 2, i % 3 ? INK : WHITE); });
+      T(`${num(x.c)} gånger, mest ${D.name(x.by)}`, side < 0 ? 110 : W - 110, y + h + 48, { size: 50, max: 800, align: side < 0 ? 'left' : 'right', a: at(t, BEAT * (1 + i * 1.25), 0.25) }); });
+  },
+  emoji(t, D) {
+    const r = D.R.emojier, cx = W / 2, cy = 715, L = r.top.length > 1 ? r.top.slice(1) : r.top, n = 8; fill(TOMATO); label('Använde mest emojis', t, WHITE, 290);
+    for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832 + t * 0.7; T(L[i % L.length], cx + Math.cos(a) * 385, cy + Math.sin(a) * 325, { size: 105, k: pop(at(t, BEAT * (0.5 + i * 0.25), 0.25)), rot: Math.sin(t * 4 + i) * 0.2 }); }
+    scaled(cx, cy, pop(at(t, 0.1, 0.35)) * (1 + kick(t) * 0.05), () => { g.fillStyle = YELLOW; g.beginPath(); g.arc(0, 0, 225, 0, 7); g.fill(); T(r.top[0], 0, 0, { size: 270 }); }, Math.sin(t * 3) * 0.08);
+    T(D.name(r.p.id), cx, 1180, { size: 180, color: WHITE, k: pop(at(t, BEAT * 2, 0.35)) });
+    T(`${num(Math.round(r.n * out(at(t, BEAT * 3, BEAT * 3))))} emojis`, cx, 1310, { size: 100, color: YELLOW, k: pop(at(t, BEAT * 3, 0.3)) });
+    if (r.second) T(`Tvåa: ${D.name(r.second.id)} med ${num(r.second.emoji)}`, cx, 1405, { size: 54, color: WHITE, k: pop(at(t, BEAT * 5, 0.3)) });
+    const e = D.R.emoji.slice(0, 4), k = pop(at(t, BEAT * 6.5, 0.3)); T('Gruppens favoriter', 130, 1500, { size: 54, color: WHITE, align: 'left', max: 470, k }); e.forEach(([x], i) => T(x, 660 + i * 100, 1500, { size: 78, k }));
   },
   dodare(t, D) {
     const p = D.R.killer; fill(INK); label('Här dog samtalet', t, WHITE, 330);
@@ -197,7 +212,9 @@ export const CARDS = [
   { id: 'rolig', name: 'Roligast i gruppen', bars: 3, mood: 'full', ok: (R) => !!R.funny },
   { id: 'reels', name: 'Flest reels', bars: 3, mood: 'full', ok: (R) => !!R.reeler },
   { id: 'meddelande', name: 'Årets meddelande', bars: 3, mood: 'light', ok: (R) => R.best.length > 0 },
-  { id: 'ord', name: 'Ord och emojis', bars: 3, mood: 'full', ok: (R) => R.words.length > 0 || R.emoji.length > 0 },
+  { id: 'ord', name: 'Orden ni tjatar om', bars: 3, mood: 'full', ok: (R) => R.words.length > 0 },
+  { id: 'uttryck', name: 'Gruppens egna uttryck', bars: 3, mood: 'light', ok: (R) => R.sayings.length > 0 },
+  { id: 'emoji', name: 'Flest emojis', bars: 3, mood: 'full', ok: (R) => !!R.emojier },
   { id: 'dodare', name: 'Konversationsdödaren', bars: 3, mood: 'flat', ok: (R) => !!R.killer },
   { id: 'dagen', name: 'Galnaste dagen', bars: 3, mood: 'full', ok: (R) => R.total > 0 },
   { id: 'tyst', name: 'Längsta tystnaden', bars: 3, mood: 'silence', ok: (R) => !!R.gap },
