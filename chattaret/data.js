@@ -1,4 +1,4 @@
-import { listZip } from './zip.js?v=1';
+import { listZip } from './zip.js?v=2';
 
 /* ---------- Inläsning ---------- */
 

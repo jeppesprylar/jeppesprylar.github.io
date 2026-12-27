@@ -1,4 +1,4 @@
-import { BEAT, BAR, length } from './scenes.js?v=1';
+import { BEAT, BAR, length } from './scenes.js?v=2';
 // Egen låt som skrivs efter kortens ordning. Inga inspelningar, så inget att betala rättigheter för.
 const f = (n) => 440 * 2 ** ((n - 69) / 12);
 const CH = [[57, 60, 64], [53, 57, 60], [48, 55, 64], [55, 59, 62]];
@@ -40,10 +40,10 @@ async function part(card, ci, bar) {
         if (m === 'night') { if (i === 0 || i === 7) kick(t, 0.75); if (i === 8) nz('bandpass', 2200, t, 0.09, 0.3, 2); if (i % 3 === 0) osc('sine', f(ch[(i / 3) % 3 | 0] + 24), t, 0.6, 0.14); if (i === 0) osc('triangle', f(root), t, 1.6, 0.45); if (i % 2) hat(t, 0.05); }
         if (m === 'ghost') { if (i === 0) { osc('triangle', f(root), t, 1.6, 0.4); const o = c.createOscillator(), v = c.createOscillator(), vg = c.createGain(), g = c.createGain(); o.frequency.setValueAtTime(f(b ? 79 : 72), t); o.frequency.linearRampToValueAtTime(f(b ? 71 : 77), t + BAR * 0.9); v.frequency.value = 6.5; vg.gain.value = 16; v.connect(vg).connect(o.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.15, t + 0.15); g.gain.linearRampToValueAtTime(0, t + BAR); o.connect(g).connect(comp); o.start(t); v.start(t); o.stop(t + BAR); v.stop(t + BAR); } if (i % 8 === 4) nz('bandpass', 2600, t, 0.05, 0.35, 4); if (i === 0 || i === 6) kick(t, 0.6); }
         if (m === 'flat' && b === 0 && on) { kick(t, 0.9); osc('sine', 988, t, 0.11, 0.2); }
-        if (m === 'silence' && b === 0 && (i === 4 || i === 5 || i === 12 || i === 13)) nz('bandpass', 5200, t, 0.05, 0.1, 22);
+        if (m === 'silence' && !last && (i === 4 || i === 5 || i === 12 || i === 13)) nz('bandpass', 5200, t, 0.05, 0.1, 22);
       }
       if (m === 'flat' && b === 1) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 988; g.gain.setValueAtTime(0.13, T); g.gain.setValueAtTime(0.13, T + BAR * 0.8); g.gain.linearRampToValueAtTime(0, T + BAR * 0.95); o.connect(g).connect(comp); o.start(T); o.stop(T + BAR); osc('sine', 60, T, 1.1, 0.8, 0, 32); }
-      if (last && (m === 'intro' || m === 'silence' || m === 'ghost')) nz('bandpass', 400, T + BAR * 0.35, BAR * 0.62, 0.2, 1.5, 7000);
+      if (last && (m === 'intro' || m === 'silence' || m === 'ghost' || m === 'flat')) nz('bandpass', 400, T + BAR * 0.35, BAR * 0.62, 0.2, 1.5, 7000);
       if (last && m === 'final') { stab(T + BAR * 0.75, CH[0], 0.5, 0.09, 5000); osc('sine', 110, T + BAR * 0.75, 0.42, 0.8, 0, 40); }
     }
   }

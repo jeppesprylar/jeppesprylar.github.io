@@ -1,7 +1,7 @@
-import { readFiles, yearsOf, analyse, num } from './data.js?v=1';
-import { CARDS, plan, length, draw, colorAt } from './scenes.js?v=1';
-import { render } from './music.js?v=1';
-import { make } from './video.js?v=1';
+import { readFiles, yearsOf, analyse, num } from './data.js?v=2';
+import { CARDS, plan, length, draw, colorAt } from './scenes.js?v=2';
+import { render } from './music.js?v=2';
+import { make } from './video.js?v=2';
 const $ = (id) => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
 let threads = [], th = null, R = null, P = [], off = new Set(), names = new Map(), titles = new Map(), bestAt = 0, noWord = new Set(), group = '';
@@ -31,7 +31,7 @@ function open(t) {
 function setYear(y) { pause(); bestAt = 0; noWord = new Set(); titles = new Map(); R = analyse(th, +y, threads); pos = 1.6; lists(); changed(); }
 function changed() {
   P = plan(R, off); pos = Math.min(pos, length(P) - 0.05); job?.abort(); result = null; $('done').hidden = true; $('mstat').textContent = ''; $('make').hidden = false;
-  $('segs').replaceChildren(...P.map((c) => el('button', { type: 'button', ariaLabel: c.name, onclick: () => seek(c.start + 1.6) }, el('i')))); 
+  $('segs').replaceChildren(...P.map((c) => el('button', { type: 'button', ariaLabel: c.name, onclick: () => jump(P.indexOf(c)) }, el('i')))); 
   if (playing && key() !== songKey) pause();
   paint();
 }
@@ -73,8 +73,20 @@ async function create() {
 }
 $('file').onchange = async (e) => { await load([...e.target.files]); e.target.value = ''; };
 for (const n of ['dragover', 'dragleave', 'drop']) addEventListener(n, (e) => { e.preventDefault(); $('drop').classList.toggle('over', n === 'dragover'); if (n === 'drop' && !$('start').hidden) load([...e.dataTransfer.files]); });
-$('demo').onclick = async () => { const { demoFiles } = await import('./demo.js?v=1'); load(demoFiles(new Date().getMonth() < 2 ? new Date().getFullYear() - 1 : new Date().getFullYear())); };
+$('demo').onclick = async () => { const { demoFiles } = await import('./demo.js?v=2'); load(demoFiles(new Date().getMonth() < 2 ? new Date().getFullYear() - 1 : new Date().getFullYear())); };
 $('restart').onclick = () => { pause(); job?.abort(); if (!$('edit').hidden && threads.length > 1) show('pick'); else { threads = []; th = R = null; show('start'); } };
+// Som en story: tryck på sidorna för att bläddra, håll kvar för att pausa.
+const now = () => Math.max(0, P.findLastIndex((c) => pos >= c.start));
+function jump(i) { i = Math.max(0, Math.min(P.length - 1, i)); pos = P[i].start; paint(); if (playing) go(); else play(); }
+let hold = 0, held = false;
+for (const [id, d] of [['prev', -1], ['next', 1]]) {
+  const b = $(id), up = () => { clearTimeout(hold); if (held && !playing) play(); };
+  b.onpointerdown = () => { held = false; clearTimeout(hold); hold = setTimeout(() => { if (playing) { held = true; pause(); } }, 280); };
+  b.onpointerup = b.onpointercancel = b.onpointerleave = up;
+  b.oncontextmenu = (e) => e.preventDefault();
+  b.onclick = () => { if (held) { held = false; return; } const i = now() + d; if (i < P.length) jump(i); };
+}
+addEventListener('keydown', (e) => { if ($('edit').hidden || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') $('next').click(); if (e.key === 'ArrowLeft') $('prev').click(); });
 $('play').onclick = () => (playing ? pause() : play()); $('make').onclick = create;
 $('music').onchange = () => { const p = playing; pause(); changed(); if (p) play(); };
 $('gname').oninput = (e) => { group = e.target.value.trim(); changed(); }; $('year').onchange = (e) => setYear(e.target.value);

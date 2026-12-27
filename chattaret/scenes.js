@@ -1,4 +1,4 @@
-import { num } from './data.js?v=1';
+import { num } from './data.js?v=2';
 // Varje kort är en ren funktion av tiden, så förhandsvisning och färdig video blir identiska.
 export const W = 1080, H = 1920, BEAT = 60 / 140, BAR = BEAT * 4;
 const INK = '#17102b', TOMATO = '#ff4b2b', COBALT = '#2a3cff', LIME = '#d6ff3f', PINK = '#ff9be0', LILAC = '#c9b6ff', WHITE = '#fff', GREEN = '#0bbf72', YELLOW = '#ffc91f', NIGHT = '#0d0a2e';
@@ -160,7 +160,7 @@ const S = {
   tyst(t, D) {
     const q = D.R.gap, h = q.ms / 36e5, d = Math.floor(h / 24), big = d >= 2 ? d : Math.round(h), unit = d >= 2 ? 'dagar' : 'timmar'; fill('#e9e6f2');
     T('Och så blev det tyst', W / 2, 560, { size: 64, color: '#8b84a0', a: at(t, 0.2, 0.4) });
-    const x = -100 + t * 330, y = 1240; g.strokeStyle = '#8b84a0'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, y + 72); g.lineTo(W, y + 72); g.stroke();
+    const x = -100 + t * 235, y = 1240; g.strokeStyle = '#8b84a0'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, y + 72); g.lineTo(W, y + 72); g.stroke();
     scaled(x, y - Math.abs(Math.sin(t * 4)) * 40, 1, () => { bubble(-85, -65, 170, 130, WHITE, 0, 65); for (let i = -1; i < 2; i++) { g.fillStyle = '#8b84a0'; g.beginPath(); g.arc(i * 42, 0, 13, 0, 7); g.fill(); } }, t * 3.5);
     T(num(big), W / 2, 830, { size: 420, color: INK, a: at(t, BEAT * 2, 0.5) }); T(unit, W / 2, 1050, { size: 110, color: INK, a: at(t, BEAT * 2, 0.5) });
     T(`${date(q.from)} till ${date(q.to)}`, W / 2, 1410, { size: 58, color: '#5f5779', a: at(t, BEAT * 4, 0.4) }); T(`${D.name(q.broke)} klarade inte mer`, W / 2, 1495, { size: 58, color: '#5f5779', a: at(t, BEAT * 5.5, 0.4) });
@@ -177,16 +177,16 @@ const S = {
 
 export const CARDS = [
   { id: 'intro', name: 'Öppningen', bars: 2, mood: 'intro', ok: () => true },
-  { id: 'siffror', name: 'Året i siffror', bars: 2, mood: 'full', ok: () => true },
-  { id: 'topplista', name: 'Topplistan', bars: 2, mood: 'full', ok: (R) => R.total > 0 },
-  { id: 'natt', name: 'Nattugglan', bars: 2, mood: 'night', ok: (R) => !!R.night },
-  { id: 'spoke', name: 'Spökaren', bars: 2, mood: 'ghost', ok: (R) => !!R.ghost },
-  { id: 'rolig', name: 'Roligast i gruppen', bars: 2, mood: 'full', ok: (R) => !!R.funny },
-  { id: 'meddelande', name: 'Årets meddelande', bars: 2, mood: 'light', ok: (R) => R.best.length > 0 },
-  { id: 'ord', name: 'Ord och emojis', bars: 2, mood: 'full', ok: (R) => R.words.length > 0 || R.emoji.length > 0 },
-  { id: 'dodare', name: 'Konversationsdödaren', bars: 2, mood: 'flat', ok: (R) => !!R.killer },
-  { id: 'dagen', name: 'Galnaste dagen', bars: 2, mood: 'full', ok: (R) => R.total > 0 },
-  { id: 'tyst', name: 'Längsta tystnaden', bars: 2, mood: 'silence', ok: (R) => !!R.gap },
+  { id: 'siffror', name: 'Året i siffror', bars: 3, mood: 'full', ok: () => true },
+  { id: 'topplista', name: 'Topplistan', bars: 3, mood: 'full', ok: (R) => R.total > 0 },
+  { id: 'natt', name: 'Nattugglan', bars: 3, mood: 'night', ok: (R) => !!R.night },
+  { id: 'spoke', name: 'Spökaren', bars: 3, mood: 'ghost', ok: (R) => !!R.ghost },
+  { id: 'rolig', name: 'Roligast i gruppen', bars: 3, mood: 'full', ok: (R) => !!R.funny },
+  { id: 'meddelande', name: 'Årets meddelande', bars: 3, mood: 'light', ok: (R) => R.best.length > 0 },
+  { id: 'ord', name: 'Ord och emojis', bars: 3, mood: 'full', ok: (R) => R.words.length > 0 || R.emoji.length > 0 },
+  { id: 'dodare', name: 'Konversationsdödaren', bars: 3, mood: 'flat', ok: (R) => !!R.killer },
+  { id: 'dagen', name: 'Galnaste dagen', bars: 3, mood: 'full', ok: (R) => R.total > 0 },
+  { id: 'tyst', name: 'Längsta tystnaden', bars: 3, mood: 'silence', ok: (R) => !!R.gap },
   { id: 'final', name: 'Allas titlar', bars: 4, mood: 'final', ok: () => true },
 ];
 export function plan(R, off) { let s = 0; return CARDS.filter((c) => c.ok(R) && !off.has(c.id)).map((c) => { const x = { ...c, start: s, dur: c.bars * BAR }; s += x.dur; return x; }); }
