@@ -1,4 +1,4 @@
-import { BEAT, BAR, length } from './scenes.js?v=2';
+import { BEAT, BAR, length } from './scenes.js?v=3';
 // Egen låt som skrivs efter kortens ordning. Inga inspelningar, så inget att betala rättigheter för.
 const f = (n) => 440 * 2 ** ((n - 69) / 12);
 const CH = [[57, 60, 64], [53, 57, 60], [48, 55, 64], [55, 59, 62]];
@@ -48,4 +48,11 @@ async function part(card, ci, bar) {
     }
   }
   return c.startRendering();
+}
+// Egen låt: klipps till videons längd, börjar om ifall den är för kort och tonas ut på slutet.
+export const decode = async (file) => new OfflineAudioContext(2, 1, sr).decodeAudioData(await file.arrayBuffer());
+export function cutSong(b, from, P) {
+  const n = Math.round(length(P) * sr), out = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: sr }), s = Math.round(from * sr), fin = sr * 0.02, fut = sr * 1.5;
+  for (let c = 0; c < 2; c++) { const x = b.getChannelData(Math.min(c, b.numberOfChannels - 1)), o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = x[(s + i) % x.length] * Math.min(1, i / fin, (n - i) / fut); out.copyToChannel(o, c); }
+  return out;
 }

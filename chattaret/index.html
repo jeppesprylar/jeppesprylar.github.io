@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="../fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header><a href="../" aria-label="Tillbaka till jeppesprylar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><b>Chattåret</b><button id="restart" type="button" hidden>Byt grupp</button></header>
@@ -38,13 +38,19 @@
     </div>
     <div class="panel">
       <div class="row"><label>Gruppens namn<input id="gname" maxlength="60"></label><label>År<select id="year"></select></label></div>
-      <label class="tick"><input type="checkbox" id="music" checked><span>Musik i videon</span></label>
-      <p class="hint">Stäng av den om du tänker lägga på en låt i Instagram.</p>
+      <fieldset id="music"><legend>Musik</legend>
+        <label class="tick"><input type="radio" name="mus" value="app" checked><span>Appens musik</span></label>
+        <label class="tick"><input type="radio" name="mus" value="own"><span>Egen låt</span></label>
+        <div id="own" hidden><input id="song" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac" hidden><button class="swap" id="songpick" type="button">Välj ljudfil</button><p id="songinfo" role="status" aria-live="polite">Välj en ljudfil. Tills dess hörs appens musik.</p>
+          <label id="fromrow" hidden><span id="fromtext">Börja vid 0:00</span><input id="from" type="range" min="0" max="0" step="1" value="0"></label></div>
+        <label class="tick"><input type="radio" name="mus" value="none"><span>Ingen musik</span></label>
+      </fieldset>
+      <p class="hint">Välj ingen musik om du tänker lägga på en låt i Instagram.</p>
       <h2>Kort</h2><p class="hint">Bocka ur det som inte ska med. Tryck på namnet för att se kortet.</p><ul id="cards"></ul>
       <h2>Namn och titlar</h2><p class="hint">Byt till smeknamn, eller hitta på en bättre titel.</p><ul id="people"></ul>
     </div>
   </section>
 </main>
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

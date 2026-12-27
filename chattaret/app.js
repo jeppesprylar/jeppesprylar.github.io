@@ -1,7 +1,7 @@
-import { readFiles, yearsOf, analyse, num } from './data.js?v=2';
-import { CARDS, plan, length, draw, colorAt } from './scenes.js?v=2';
-import { render } from './music.js?v=2';
-import { make } from './video.js?v=2';
+import { readFiles, yearsOf, analyse, num } from './data.js?v=3';
+import { CARDS, plan, length, draw, colorAt } from './scenes.js?v=3';
+import { render, decode, cutSong } from './music.js?v=3';
+import { make } from './video.js?v=3';
 const $ = (id) => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
 let threads = [], th = null, R = null, P = [], off = new Set(), names = new Map(), titles = new Map(), bestAt = 0, noWord = new Set(), group = '';
@@ -50,10 +50,12 @@ const goto = (id) => { const c = P.find((x) => x.id === id); if (c) { seek(c.sta
 function seek(t) { pos = t; if (playing) { cut(); go(); } paint(); }
 function paint() { if (!R) return; draw($('cv').getContext('2d'), P, D, pos); [...$('segs').children].forEach((b, i) => b.firstChild.style.setProperty('--p', Math.max(0, Math.min(1, (pos - P[i].start) / P[i].dur)) * 100 + '%')); }
 
-const key = () => P.map((c) => c.id).join();
-async function getSong() { const k = key(); if (songKey !== k) { const s = await render(P); song = s; songKey = k; } return song; }
+let own = null, ownId = 0, loading = 0;
+const mus = () => { const v = document.querySelector('[name=mus]:checked').value; return v === 'own' && !own ? 'app' : v; };
+const key = () => P.map((c) => c.id).join() + (mus() === 'own' ? `|${ownId}|${$('from').value}` : '');
+async function getSong() { const k = key(); if (songKey !== k) { const s = mus() === 'own' ? cutSong(own, +$('from').value, P) : await render(P); song = s; songKey = k; } return song; }
 const cut = () => { if (src) { src.onended = null; try { src.stop(); } catch { /* redan stoppad */ } src = null; } };
-function go() { cut(); src = ac.createBufferSource(); src.buffer = song; const v = ac.createGain(); v.gain.value = $('music').checked ? 1 : 0; src.connect(v).connect(ac.destination); src.start(0, pos); t0 = ac.currentTime - pos; }
+function go() { cut(); src = ac.createBufferSource(); src.buffer = song; const v = ac.createGain(); v.gain.value = mus() === 'none' ? 0 : 1; src.connect(v).connect(ac.destination); src.start(0, pos); t0 = ac.currentTime - pos; }
 async function play() { const w = ++wantPlay; ac ||= new AudioContext(); ac.resume(); if (songKey !== key()) $('mstat').textContent = 'Gör musiken …'; let s; do { s = key(); await getSong(); } while (s !== key()); if ($('mstat').textContent === 'Gör musiken …') $('mstat').textContent = ''; if (w !== wantPlay || $('edit').hidden) return; if (pos > length(P) - 0.3 || pos === 1.6) pos = 0; playing = true; $('play').classList.add('on'); $('play').ariaLabel = 'Pausa'; go(); requestAnimationFrame(tick); }
 function pause() { wantPlay++; playing = false; cut(); $('play').classList.remove('on'); $('play').ariaLabel = 'Spela'; }
 function tick() { if (!playing) return; pos = ac.currentTime - t0; if (pos >= length(P)) { pos = length(P) - 0.05; pause(); } paint(); if (playing) requestAnimationFrame(tick); }
@@ -62,7 +64,7 @@ async function create() {
   pause(); const my = (job = new AbortController()); $('make').hidden = true; $('prog').hidden = false; $('prog').value = 0; $('mstat').textContent = 'Skapar videon. Håll sidan öppen.';
   let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch { /* går bra ändå */ }
   try {
-    const r = await make(P, D, $('music').checked ? await getSong() : null, (x) => { if (!my.signal.aborted) $('prog').value = x; }, my.signal);
+    const r = await make(P, D, mus() === 'none' ? null : await getSong(), (x) => { if (!my.signal.aborted) $('prog').value = x; }, my.signal);
     if (my.signal.aborted) return;
     const name = `${group.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'chattaret'}-${R.year}.${r.ext}`;
     result = new File([r.blob], name, { type: r.blob.type }); if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(result); $('save').href = url; $('save').download = name;
@@ -73,7 +75,7 @@ async function create() {
 }
 $('file').onchange = async (e) => { await load([...e.target.files]); e.target.value = ''; };
 for (const n of ['dragover', 'dragleave', 'drop']) addEventListener(n, (e) => { e.preventDefault(); $('drop').classList.toggle('over', n === 'dragover'); if (n === 'drop' && !$('start').hidden) load([...e.dataTransfer.files]); });
-$('demo').onclick = async () => { const { demoFiles } = await import('./demo.js?v=2'); load(demoFiles(new Date().getMonth() < 2 ? new Date().getFullYear() - 1 : new Date().getFullYear())); };
+$('demo').onclick = async () => { const { demoFiles } = await import('./demo.js?v=3'); load(demoFiles(new Date().getMonth() < 2 ? new Date().getFullYear() - 1 : new Date().getFullYear())); };
 $('restart').onclick = () => { pause(); job?.abort(); if (!$('edit').hidden && threads.length > 1) show('pick'); else { threads = []; th = R = null; show('start'); } };
 // Som en story: tryck på sidorna för att bläddra, håll kvar för att pausa.
 const now = () => Math.max(0, P.findLastIndex((c) => pos >= c.start));
@@ -88,7 +90,21 @@ for (const [id, d] of [['prev', -1], ['next', 1]]) {
 }
 addEventListener('keydown', (e) => { if ($('edit').hidden || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') $('next').click(); if (e.key === 'ArrowLeft') $('prev').click(); });
 $('play').onclick = () => (playing ? pause() : play()); $('make').onclick = create;
-$('music').onchange = () => { const p = playing; pause(); changed(); if (p) play(); };
+const redo = (p = playing) => { pause(); changed(); if (p) play(); };
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+for (const r of document.querySelectorAll('[name=mus]')) r.onchange = () => { $('own').hidden = r.value !== 'own'; redo(); };
+$('songpick').onclick = () => $('song').click();
+$('song').onchange = async (e) => {
+  const f = e.target.files[0], my = ++loading; e.target.value = ''; if (!f) return;
+  $('songinfo').textContent = 'Läser låten …';
+  let b = null; try { b = await decode(f); } catch { /* fel format */ }
+  if (my !== loading) return;
+  if (!b?.length) { $('songinfo').textContent = 'Den filen går inte att spela. Prova en mp3, m4a eller wav.' + (own ? ' Den förra låten är kvar.' : ''); return; }
+  own = b; ownId++; const max = Math.max(0, Math.floor(b.duration - 10)); $('from').max = max; $('from').value = 0; $('fromrow').hidden = !max; $('fromtext').textContent = 'Börja vid 0:00';
+  $('songinfo').textContent = `${f.name} (${clock(b.duration)})`; $('songpick').textContent = 'Byt ljudfil'; redo();
+};
+$('from').oninput = (e) => ($('fromtext').textContent = `Börja vid ${clock(+e.target.value)}`);
+$('from').onchange = () => { pause(); pos = 0; redo(true); };
 $('gname').oninput = (e) => { group = e.target.value.trim(); changed(); }; $('year').onchange = (e) => setYear(e.target.value);
 $('share').onclick = () => navigator.share({ files: [result] }).catch((e) => { if (e.name !== 'AbortError') $('mstat').textContent = 'Det gick inte att dela. Tryck på Spara i stället.'; });
 document.addEventListener('visibilitychange', () => document.hidden && playing && pause());

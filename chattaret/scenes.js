@@ -1,4 +1,4 @@
-import { num } from './data.js?v=2';
+import { num } from './data.js?v=3';
 // Varje kort är en ren funktion av tiden, så förhandsvisning och färdig video blir identiska.
 export const W = 1080, H = 1920, BEAT = 60 / 140, BAR = BEAT * 4;
 const INK = '#17102b', TOMATO = '#ff4b2b', COBALT = '#2a3cff', LIME = '#d6ff3f', PINK = '#ff9be0', LILAC = '#c9b6ff', WHITE = '#fff', GREEN = '#0bbf72', YELLOW = '#ffc91f', NIGHT = '#0d0a2e';
