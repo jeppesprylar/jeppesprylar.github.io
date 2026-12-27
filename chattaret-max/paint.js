@@ -1,6 +1,6 @@
-import { I, LAUREL } from './icons.js?v=4';
-import { hue } from './panels.js?v=4';
-import { num, compact, MONTHS } from './fmt.js?v=4';
+import { I, LAUREL } from './icons.js?v=5';
+import { hue } from './panels.js?v=5';
+import { num, compact, MONTHS } from './fmt.js?v=5';
 // Allt ritas i 1080×1920 och är en ren funktion av tiden, så att bild, förhandsvisning och video blir lika.
 export const W = 1080, H = 1920;
 const FONT = '"Baloo 2","Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif', PINK = '#ff3fb4', VIO = '#8b5cff', CYAN = '#2fc4ff', GOLD = '#ffc24d', DIM = '#c3b8ea', MIX = [CYAN, '#7a6bff', '#b04bff', PINK, '#ff8a2b'];

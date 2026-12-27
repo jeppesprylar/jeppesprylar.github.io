@@ -1,7 +1,7 @@
-import { deck } from './views.js?v=4';
-import { still } from './paint.js?v=4';
-import { h, icon } from './panels.js?v=4';
-import { num } from './fmt.js?v=4';
+import { deck } from './views.js?v=5';
+import { still } from './paint.js?v=5';
+import { h, icon } from './panels.js?v=5';
+import { num } from './fmt.js?v=5';
 const MAX = 10; // fler bilder än så tar webbläsaren inte i en delning
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'chatt';
 const TAB = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });

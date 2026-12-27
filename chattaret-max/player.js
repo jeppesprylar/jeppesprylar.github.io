@@ -1,11 +1,12 @@
-import { plan, length, draw } from './scenes.js?v=4';
-import { render as music, decode, cutSong } from './music.js?v=4';
-import { make, can4k } from './video.js?v=4';
-import { h, icon } from './panels.js?v=4';
+import { plan, length, draw } from './scenes.js?v=5';
+import { render as music, decode, cutSong } from './music.js?v=5';
+import { make, can4k } from './video.js?v=5';
+import { h, icon } from './panels.js?v=5';
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 let own = null, ownName = '', ownId = 0, mus = 'app', from = 0; // låten finns kvar när man byter vy
 export function player(root, c, title) {
-  const all = plan({ ...c, S: c.S, scopeName: c.scopeName, hide: c.hide, off: new Set() }); let P = [], pos = 1.6, on = false, ac = null, src = null, t0 = 0, song = null, songKey = '', want = 0, job = null, res = null, url = '', dead = false, hold = 0, held = false;
+  // S, single med flera är beräknade fält som inte följer med i ...c, så de måste skickas med här.
+  const all = plan({ ...c, S: c.S, scopeName: c.scopeName, single: c.single, thread: c.thread, hide: c.hide, off: new Set() }); let P = [], pos = 1.6, on = false, ac = null, src = null, t0 = 0, song = null, songKey = '', want = 0, job = null, res = null, url = '', dead = false, hold = 0, held = false;
   root.innerHTML = h`<h2>${title}</h2><div class="wrap"><div class="stage"><div class="phone"><canvas width="540" height="960" role="img" aria-label="Förhandsvisning av videon"></canvas><button type="button" class="tapz" data-d="-1" aria-label="Förra kortet"></button><button type="button" class="tapz" data-d="1" aria-label="Nästa kort"></button><button type="button" class="playb" aria-label="Spela">${icon('play')}</button></div><div class="segs"></div><p class="note">Tryck till höger eller vänster för att bläddra. Håll kvar för att pausa.</p></div>
     <div class="side"><section class="panel"><header><h3>Kort</h3></header><ul class="ticks">${all.map((x) => h`<li><label class="sw"><input type="checkbox" data-card="${x.id}" ${c.off.has(x.id) ? '' : 'checked'}><span>${x.name}</span></label></li>`)}</ul></section>
     <section class="panel"><header><h3>Musik</h3></header><div class="seg mus" role="group" aria-label="Musik"><button type="button" data-m="app">Appens</button><button type="button" data-m="own">Egen låt</button><button type="button" data-m="none">Ingen</button></div><div class="own" hidden><input type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac" hidden><button type="button" class="line pick">Välj ljudfil</button><p class="note info" role="status"></p><label class="fr" hidden><span>Börja vid 0:00</span><input type="range" min="0" max="0" step="1" value="0"></label><button type="button" class="line hear" hidden></button></div></section>

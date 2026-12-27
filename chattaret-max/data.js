@@ -1,4 +1,4 @@
-import { listZip } from './zip.js?v=4';
+import { listZip } from './zip.js?v=5';
 const strict = new TextDecoder('utf-8', { fatal: true });
 // Instagram skriver å, ä, ö och emojis som felkodade tecken. Rätta bara när det verkligen är så.
 export function fix(s) {

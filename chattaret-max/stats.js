@@ -1,5 +1,5 @@
-import { STOP, COMMON, LAUGH } from './data.js?v=4';
-import { TOPICS, isPos, isNeg, swear, isLaugh, isAbbr, isNick, GREET, PRAISE, CONFUSED, HEART } from './lexicon.js?v=4';
+import { STOP, COMMON, LAUGH } from './data.js?v=5';
+import { TOPICS, isPos, isNeg, swear, isLaugh, isAbbr, isNick, GREET, PRAISE, CONFUSED, HEART } from './lexicon.js?v=5';
 const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
 export const SESSION = HOUR; // ett samtal är slut efter en timmes tystnad
 const count = (m, k, n = 1) => m.set(k, (m.get(k) || 0) + n);

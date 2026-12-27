@@ -1,4 +1,4 @@
-import { STOP, COMMON, wordsOf } from './data.js?v=4';
+import { STOP, COMMON, wordsOf } from './data.js?v=5';
 const count = (m, k, n = 1) => m.set(k, (m.get(k) || 0) + n), ranked = (m) => [...m].sort((a, b) => b[1] - a[1]);
 const POLITE = /grattis|födelsedag|god jul|gott nytt|god natt|god morgon|trevlig helg|tack (så|för)|tack snälla|hur mår|hur är läget|vad händer|vad gör/;
 const parts = (t) => t.split(/[.!?;:()\n]+/).map(wordsOf).filter((a) => a.length);
