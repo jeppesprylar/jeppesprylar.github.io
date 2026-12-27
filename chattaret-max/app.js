@@ -1,12 +1,12 @@
-import { readFiles, whoami } from './data.js?v=2';
-import { compute } from './stats.js?v=2';
-import { phrases } from './phrases.js?v=2';
-import V from './views.js?v=2';
-import { h, panel, icon } from './panels.js?v=2';
-import { still, can } from './paint.js?v=2';
-import { shorten, num } from './fmt.js?v=2';
-import { player } from './player.js?v=2';
-import { sharer } from './share.js?v=2';
+import { readFiles, whoami } from './data.js?v=3';
+import { compute } from './stats.js?v=3';
+import { phrases } from './phrases.js?v=3';
+import V from './views.js?v=3';
+import { h, panel, icon } from './panels.js?v=3';
+import { still, can } from './paint.js?v=3';
+import { shorten, num } from './fmt.js?v=3';
+import { player } from './player.js?v=3';
+import { sharer } from './share.js?v=3';
 const $ = (id) => document.getElementById(id), DAYMS = 864e5;
 const NAV = [['oversikt', 'Översikt', 'home'], ['wrapped', 'Wrapped', 'play'], ['dela', 'Dela', 'share'], ['classic', 'Classic Stats', 'table'], ['personer', 'Personer', 'person'], ['grupper', 'Grupper', 'group'], ['ord', 'Ord och emojis', 'smile'], ['samtal', 'Samtal och ton', 'talk'], ['medier', 'Medier', 'image'], ['fame', 'Hall of Fame', 'trophy'], ['rekord', 'Rekord', 'crown'], ['citat', 'Citat', 'quote'], ['tidslinje', 'Tidslinje', 'calendar'], ['jamfor', 'Jämför', 'swap'], ['installningar', 'Inställ\u00adningar', 'gear']];
 const ALIAS = 'Glada Grävlingen,Lömska Lodjuret,Trötta Tapiren,Hala Hajen,Busiga Bävern,Fina Fladdermusen,Sura Svanen,Kaxiga Kaninen,Modiga Musen,Pigga Pingvinen,Dansande Delfinen,Vilda Vesslan,Lata Lamadjuret,Rara Räven,Envisa Ekorren,Arga Alpackan,Coola Koalan,Nyfikna Näbbdjuret,Jäktade Jaguaren,Ystra Yaken,Uttråkade Ugglan,Oroliga Ostronet,Tappra Tranan,Heta Hamstern,Ivriga Igelkotten,Mystiska Mården,Sköna Sköldpaddan,Vresiga Vargen,Kloka Krokodilen,Bleka Björnen'.split(',');
@@ -75,7 +75,7 @@ function pick() {
 function open(s) { setScope(s); c.view = 'oversikt'; later(() => { render(); $('pick').hidden = true; $('app').hidden = $('filter').hidden = false; document.body.classList.add('on'); }); }
 $('file').onchange = async (e) => { await load([...e.target.files]); e.target.value = ''; };
 for (const n of ['dragover', 'dragleave', 'drop']) addEventListener(n, (e) => { e.preventDefault(); $('drop').classList.toggle('over', n === 'dragover'); if (n === 'drop' && !$('start').hidden) load([...e.dataTransfer.files]); });
-$('demo').onclick = async () => { $('status').textContent = 'Hittar på ett konto …'; await new Promise((r) => setTimeout(r, 30)); const { demoFiles } = await import('./demo.js?v=2'); load(demoFiles()); };
+$('demo').onclick = async () => { $('status').textContent = 'Hittar på ett konto …'; await new Promise((r) => setTimeout(r, 30)); const { demoFiles } = await import('./demo.js?v=3'); load(demoFiles()); };
 $('filter').onsubmit = (e) => e.preventDefault();
 $('year').onchange = (e) => { c.year = e.target.value === 'alla' ? 'alla' : +e.target.value; later(() => render(false)); }; $('scope').onchange = (e) => { setScope(e.target.value); later(() => render(false)); };
 document.addEventListener('click', (e) => {

@@ -1,7 +1,7 @@
-import { cover, W, H, T, back, head, paint, pop, at, out, cl } from './paint.js?v=2';
-import { awardList, bff, topics, quotes } from './views.js?v=2';
-import { members, topQuote, cloud, tiles, ranks, records, HOURS } from './views.js?v=2';
-import { num } from './fmt.js?v=2';
+import { cover, W, H, T, back, head, paint, pop, at, out, cl } from './paint.js?v=3';
+import { awardList, bff, topics, quotes } from './views.js?v=3';
+import { members, topQuote, cloud, tiles, ranks, records, HOURS } from './views.js?v=3';
+import { num } from './fmt.js?v=3';
 export { W, H };
 export const BEAT = 60 / 140, BAR = BEAT * 4;
 // Varje kort: rubrik, vad som ritas och vilken stämning musiken har.
