@@ -880,6 +880,24 @@ class GlueProcessor extends AudioWorkletProcessor {
     return true;
   }
 }
+/* Trumbussen: limmar ihop paddarna utan fördröjning. Anslaget släpps fram, kroppen hålls ihop. amt 0 = orört. */
+class DrumProcessor extends AudioWorkletProcessor {
+  constructor(o) { super(); [this.to, this.vol] = o.processorOptions?.set || [0, 1]; this.amt = this.to; this.v = this.vol; this.e = 0; this.port.onmessage = ({ data }) => { [this.to, this.vol] = data; }; }
+  process([inp], [out]) {
+    const n = out[0].length, l = inp[0], r = inp[1] || l, up = 1 - Math.exp(-1 / (0.007 * sampleRate)), dn = 1 - Math.exp(-1 / (0.11 * sampleRate));
+    if (!l) { this.e *= 0.95; this.amt = this.to; this.v = this.vol; return true; }
+    for (let i = 0; i < n; i++) {
+      this.amt += (this.to - this.amt) * 0.001; this.v += (this.vol - this.v) * 0.001;
+      const a = this.amt, p = Math.max(Math.abs(l[i]), Math.abs(r[i]));
+      this.e += (p - this.e) * (p > this.e ? up : dn);
+      const g = (this.e > 0.25 ? Math.pow(this.e / 0.25, -0.6) : 1) * 1.45, k = 1 + (g - 1) * a, d = 0.5 * a;
+      const x = l[i] * k, y = r[i] * k;
+      out[0][i] = (x + (Math.tanh(x * 1.25) / 1.1 - x) * d) * this.v; if (out[1]) out[1][i] = (y + (Math.tanh(y * 1.25) / 1.1 - y) * d) * this.v;
+    }
+    this.e = flush(this.e);
+    return true;
+  }
+}
 /* Långsam hand på volymen: svaga partier upp, starka ner. Står still när det är tyst. */
 class FinishProcessor extends AudioWorkletProcessor {
   constructor() { super(); this.reset(); this.port.onmessage = () => this.reset(); }
@@ -900,6 +918,7 @@ class FinishProcessor extends AudioWorkletProcessor {
   }
 }
 
+registerProcessor('drum', DrumProcessor);
 registerProcessor('glue', GlueProcessor);
 registerProcessor('finish', FinishProcessor);
 registerProcessor('voice', VoiceProcessor);

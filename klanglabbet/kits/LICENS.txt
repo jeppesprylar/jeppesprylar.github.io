@@ -1,0 +1,10 @@
+Trumljuden i Klanglabbet
+
+De inspelade slagen är klippta och bearbetade ur fyra bibliotek som alla är fria enligt CC0 1.0:
+
+Big Rusty Drums, Karoryfer     https://github.com/sfzinstruments/karoryfer.big-rusty-drums
+Swirly Drums, Karoryfer        https://github.com/sfzinstruments/karoryfer.swirly-drums
+Virtuosity Drums, Versilian    https://github.com/sfzinstruments/virtuosity_drums
+VCSL, Versilian Studios        https://github.com/sgossner/VCSL
+
+Kickarna i Trap och House, basar, ackord och de flesta effekter är gjorda med kod.

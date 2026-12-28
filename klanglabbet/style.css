@@ -311,3 +311,6 @@ dialog::backdrop { background: rgb(10 11 12 / .62); }
 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.picks .key { min-height: 58px; padding: 8px 12px; text-align: left; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+.picks b { font-size: 17px; } .picks small { font-size: 13px; font-weight: 500; opacity: .8; white-space: normal; line-height: 1.2; letter-spacing: 0; text-transform: none; }

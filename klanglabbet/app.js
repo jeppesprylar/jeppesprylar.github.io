@@ -1,7 +1,7 @@
 /* Klanglabbet – gränssnittet. Allt ljud sköts av engine.js. */
-import { E } from './engine.js?v=9';
-import { STYLES } from './sampler.js';
-import { makeTimeline } from './timeline.js?v=9';
+import { E } from './engine.js?v=12';
+import { STYLES } from './sampler.js?v=12';
+import { makeTimeline } from './timeline.js?v=12';
 import { paintSheet } from './paint.js';
 import { h, setText, clamp, gesture, holdKey, fxTile, knob, sheet, sheetOpen } from './controls.js';
 
@@ -644,12 +644,45 @@ tabBtns.forEach((b, i) => {
   b.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); setTab(tabBtns[(i + d + tabBtns.length) % tabBtns.length].dataset.t, true); } };
 });
 
+/* Trumset och ljud per pad. Rutan ligger kvar så att man kan jämföra medan beatet går. */
+const KITNAME = (id) => E.kits.find((k) => k.id === id)?.name || '';
+function pickList(rows, pick) {
+  const box = h('div', { class: 'picks' }); let token = 0;
+  const fill = () => box.replaceChildren(...rows().map(([id, name, info, on]) => h('button', { class: 'key', type: 'button', 'aria-pressed': String(on), onclick: async (e) => {
+    const me = ++token, focus = [...box.children].indexOf(e.currentTarget);
+    const wait = pick(id); fill(); box.children[Math.min(focus, box.children.length - 1)]?.focus(); queue();
+    const ok = await wait; if (me !== token || !sheetOpen()) return;
+    if (ok === false) say('Ljuden gick inte att hämta. Kolla nätet och försök igen.'); else if (ok?.play) ok.play();
+  } }, h('b', {}, name), h('small', {}, info))));
+  fill(); return box;
+}
+const kitSheet = () => sheet('Trumset', () => [
+  pickList(() => [[null, 'Följ stilen', 'Byter set när du byter stil', S.kitAuto], ...E.kits.map((k) => [k.id, k.name, k.info, !S.kitAuto && S.kit === k.id])],
+    (id) => attempt(async () => (await E.setKit(id)) && { play: () => attempt(() => E.kitTaste()) })),
+  h('p', {}, 'Egna inspelade ljud och pads där du har valt ljud själv ändras inte.'),
+]);
+const padSoundSheet = () => {
+  const i = ui.sel; let had = S.pads[i].user;
+  return sheet(`Ljud på pad ${i + 1}`, () => [
+    h('p', {}, had ? 'Väljer du ett annat ljud tas din inspelning bort från padden.' : `${padName(S.pads[i])} ur varje set.`),
+    pickList(() => [
+      ...(had ? [['own', 'Ditt eget ljud', S.pads[i].user ? 'Ligger på padden nu' : 'Lägg tillbaka det', S.pads[i].user]] : []),
+      [null, 'Som setet', KITNAME(S.kit), !S.pads[i].user && !S.pads[i].src],
+      ...E.kits.map((k) => [k.id, k.name, k.info, !S.pads[i].user && S.pads[i].src === k.id])],
+    (id) => attempt(async () => {
+      const play = { play: () => E.padHit(i, 1) };
+      if (id === 'own') { if (!S.pads[i].user) E.undoPads(); return play; }
+      return (await E.setPadSound(i, id)) && play;
+    })),
+  ]);
+};
+
 /* Tillbaka till de inbyggda ljuden */
 const resetSheet = () => sheet('Återställ pads', (close) => {
   const i = ui.sel, own = S.pads.filter((p) => p.user).length;
   const go = (list, text) => { E.resetPads(list); close(); queue(); say(text, ['ÅNGRA', () => { E.undoPads(); queue(); }], 8000); };
   return [
-    h('p', {}, 'Du får tillbaka det inbyggda ljudet, utan effekter och med vanlig volym. Beatet ligger kvar.'),
+    h('p', {}, `Du får tillbaka ljudet ur setet ${KITNAME(S.kit)}, utan effekter och med vanlig volym. Beatet ligger kvar.`),
     h('button', { class: 'key', type: 'button', onclick: () => go([i], `Pad ${i + 1} är som från början.`) }, `Bara pad ${i + 1}, ${padName(S.pads[i])}`),
     sure(h('button', { class: 'key', type: 'button' }), 'Alla tolv pads', own ? `${own} ${own > 1 ? 'egna ljud' : 'eget ljud'} tas bort. Tryck igen` : 'Säker? Tryck igen', () => go(S.pads.map((_, k) => k), 'Alla pads är som från början.')),
   ];
@@ -683,6 +716,7 @@ function softKeys() {
       b('out', 'SPARA LÅT', saveSong)],
     song: () => [b('mode', '', () => (S.mic === 'off' && micChosen ? startMic(micChosen, true) : micSheet())), b('fx', 'BYT LJUD', () => reSoundClip(ui.clip)), b('paint', 'MÅLA', () => paintClip(ui.clip)), h('span', { class: 'gap' }), b('hush', 'TYST', () => E.clipsQuiet())],
     pads: () => [
+      b('kit', 'TRUMSET', kitSheet), b('snd', 'BYT LJUD', padSoundSheet),
       b('rev', 'BAKLÄNGES', () => { E.setPad(ui.sel, { rev: !S.pads[ui.sel].rev }); E.padHit(ui.sel, 1); queue(); }),
       h('span', { class: 'gap' }),
       b('reset', 'ÅTERSTÄLL', resetSheet),
@@ -736,7 +770,7 @@ function render() {
     $('chop').disabled = rec('pad'); $('onepad').disabled = rec('chop'); $('newbeat').disabled = $('style').disabled = $('live').disabled = !!sampling;
     setText($('style'), (STYLES.find((s) => s.id === S.style)?.name || 'Stil').toUpperCase()); $('style').setAttribute('aria-label', 'Välj stil');
     press($('live'), S.liveRec); $('live').classList.toggle('live-on', !!S.liveRec);
-    setText($('lcdL'), sampling ? 'SPELAR IN' : `PAD ${ui.sel + 1}`); setText($('lcdM'), sampling ? '' : p.name); setText($('lcdR'), sampling ? '' : p.user ? 'Eget ljud' : 'Inbyggt');
+    setText($('lcdL'), sampling ? 'SPELAR IN' : `PAD ${ui.sel + 1}`); setText($('lcdM'), sampling ? '' : p.name); setText($('lcdR'), sampling ? '' : p.user ? 'Eget ljud' : KITNAME(E.kitOf(ui.sel)));
     setText($('tip'), ''); $('soft').hidden = !!sampling; press(soft.rev, p.rev);
   } else if (ui.tab === 'arr') {
     line.update();

@@ -6,7 +6,8 @@
    Rösten och musiken delar aldrig effekter: i tyst läge är monitorn stängd
    och då finns ingen väg från mikrofonen till högtalaren. */
 
-import { makeKit, chop, trimSingle, STYLES, makeBeat, ROLES, ROLE_LABELS, PAD_COUNT } from './sampler.js';
+import { makeKit, chop, trimSingle, STYLES, makeBeat, ROLES, ROLE_LABELS, PAD_COUNT, MIX } from './sampler.js?v=12';
+import { KITS, STYLE_KIT, loadKit } from './kits.js?v=12';
 
 const KEY = 'klanglabbet2';
 const KIT_SR = 48000;
@@ -50,7 +51,7 @@ const padFx = () => ({
   space: { on: false, amt: 0.4, type: 0 }, power: { on: false, amt: 0.5, type: 0 },
 });
 const newPad = (i) => ({
-  name: ROLE_LABELS[ROLES[i]] || ROLE_LABELS[i] || ROLES[i], role: ROLES[i], user: false,
+  name: ROLE_LABELS[ROLES[i]] || ROLE_LABELS[i] || ROLES[i], role: ROLES[i], user: false, src: null,                  // src: eget val av set, annars följer padden S.kit
   vol: 1, start: 0, end: 1, rev: false, fx: padFx(),
 });
 const emptyPattern = () => Array.from({ length: PAD_COUNT }, () => new Array(STEPS).fill(0));
@@ -67,6 +68,7 @@ const S = {
   levels: { voice: 1, beat: 1, loops: 1, chords: 1 },
   pads: Array.from({ length: PAD_COUNT }, (_, i) => newPad(i)),
   pattern: emptyPattern(), style: null, liveRec: false,
+  kit: 'trap', kitAuto: true,                                // kitAuto: setet följer stilen när man gör ett nytt beat
   loops: [0, 1, 2, 3].map(() => ({ state: 'empty', vol: 0.9, dub: null })), loopBars: 2,
   snapHand: false, beatOff: false, arr: false, canFix: false, canUndo: false,
   clips: Array.from({ length: CLIP_COUNT }, () => ({ state: 'empty', vol: 1, dur: 0 })),
@@ -88,10 +90,11 @@ function changed(save = true) {
 const userData = new Array(PAD_COUNT).fill(null);       // {data, sr}
 const padTouched = new Array(PAD_COUNT).fill(false);
 
+const isKit = (id) => KITS.some((k) => k.id === id);
 const settings = () => ({
   v: 2, snapHand: S.snapHand,
       tune: S.tune, key: S.key, mode: S.mode, fx: S.fx, bpm: S.bpm, swing: S.swing, levels: S.levels,
-      pads: S.pads, pattern: S.pattern, style: S.style, autoPattern, loopBars: S.loopBars, chord: S.chord,
+      pads: S.pads, pattern: S.pattern, style: S.style, kit: S.kit, kitAuto: S.kitAuto, autoPattern, loopBars: S.loopBars, chord: S.chord,
       song: { snap: S.song.snap, blocks: S.song.blocks, beat: S.song.beat },
 });
 function saveSettings() {
@@ -113,6 +116,7 @@ function mergeFx(target, src, maxType = 3) {
 function mergePad(p, o) {
   if (typeof o.name === 'string') p.name = o.name.slice(0, 40);
   if (ROLES.includes(o.role)) p.role = o.role;
+  if ('src' in o) p.src = isKit(o.src) ? o.src : null;
   if ('vol' in o) p.vol = clamp(o.vol, 0, 1.2);
   if ('start' in o) p.start = clamp(o.start, 0, 0.98);
   if ('end' in o) p.end = clamp(o.end, 0.02, 1);
@@ -129,6 +133,7 @@ function loadSettings(d) {
   for (const id in S.fx) mergeFx(S.fx[id], d.fx && d.fx[id]);
   if (d.v !== 2 && d.fx && d.fx.space) S.fx.space.type = newSpace(S.fx.space.type);
   S.snapHand = !!d.snapHand;
+  S.kit = isKit(d.kit) ? d.kit : 'original'; S.kitAuto = d.kitAuto !== false;   // äldre låtar behåller sina ljud
   if (d.bpm) S.bpm = clamp(d.bpm, 60, 200);
   S.swing = clamp(d.swing, 0, 0.6);
   for (const n in S.levels) if (d.levels && typeof d.levels === 'object' && n in d.levels) S.levels[n] = clamp(d.levels[n], 0, 1.5);
@@ -214,7 +219,29 @@ function kit() {
   if (!kitCache) kitCache = makeKit(KIT_SR);
   return kitCache;
 }
-const padSource = (i) => userData[i] || { data: kit()[i].data, sr: KIT_SR };
+/* Trumset: hämtas när de behövs, tills dess spelar originalljuden */
+const kits = {}, kitWait = {};
+function needKit(id) {
+  if (id === 'original' || kits[id]) return Promise.resolve(true);
+  return kitWait[id] || (kitWait[id] = loadKit(id).then((k) => { kits[id] = k; delete kitWait[id]; changed(false); return true; },
+    (e) => { console.warn(e); setTimeout(() => { delete kitWait[id]; }, 8000); return false; }));
+}
+const kitOf = (i) => S.pads[i].src || S.kit;
+const lastHit = {};
+/* Ljudet för ett slag. Mjuka slag har egna inspelningar, och samma variant kommer aldrig två gånger i rad. */
+function padSource(i, soft = false, pick = false) {
+  if (userData[i]) return userData[i];
+  const id = kitOf(i), k = kits[id]; if (!k) needKit(id);
+  const s = k && k[ROLES[i]]; if (!s) return { data: kit()[i].data, sr: KIT_SR };
+  const list = soft && s.soft.length ? s.soft : s.hard; let v = 0;
+  if (pick && list.length > 1) { v = Math.floor(Math.random() * (list.length - 1)); if (v >= (lastHit[i] ?? 0)) v++; lastHit[i] = v; }
+  return { data: list[v % list.length], sr: KIT_SR, dull: soft && !s.soft.length, real: true };
+}
+function setDrums() {
+  const k = KITS.find((q) => q.id === S.kit); needKit(S.kit); if (!ready) return;
+  for (const d of [N.drumSeq, N.drumLive]) d.port.postMessage([k.glue, k.level]);
+  to(N.drumRoom.gain, k.room, 0.03); to(N.drumRoomL.gain, k.room, 0.03);
+}
 
 /* ---------- Ljudgraf ---------- */
 
@@ -354,7 +381,7 @@ function init() {
   const woke = ctx.resume().catch(() => {});
   initPromise = (async () => {
     try {
-      await ctx.audioWorklet.addModule(new URL('./dsp.js?v=9', import.meta.url).href);
+      await ctx.audioWorklet.addModule(new URL('./dsp.js?v=12', import.meta.url).href);
       build();
       kit();                                                 // synta trummorna nu, inte mitt i första slaget
     } catch (e) {
@@ -418,6 +445,8 @@ function build() {
   n.padSeq = gain(GAIN.beat * S.levels.beat, n.music, n.throwSend);
   n.padLive = gain(GAIN.beat * S.levels.beat, n.music, n.throwSend, n.hand);
   n.padSends = {};
+  n.drumSeq = wk('drum', 1, [2]); n.drumSeq.connect(n.padSeq); n.drumLive = wk('drum', 1, [2]); n.drumLive.connect(n.padLive);
+  n.padSeq.connect(n.drumRoom = gain(0, n.seqRack.bus('room'))); n.padLive.connect(n.drumRoomL = gain(0, n.liveRack.bus('room')));
   n.chordPump = gain(1);
   n.chords = gain(GAIN.chords * S.levels.chords, n.music, n.throwSend, n.hand);
   n.chordPump.connect(n.chords);
@@ -436,7 +465,7 @@ function build() {
   n.tap.port.onmessage = ({ data }) => onTap(data);
 
   ready = true;
-  sendVoice(); sendTransport(); sendLoops(); applyEcho(); applySpace(); applyChordSpace();
+  sendVoice(); sendTransport(); sendLoops(); applyEcho(); setTimeout(setDrums, 0); applySpace(); applyChordSpace();
   setInterval(tick, 25);
   const poke = () => { if (!document.hidden) wake(); };
   for (const ev of ['pointerdown', 'touchend', 'keydown']) document.addEventListener(ev, poke, { capture: true, passive: true });
@@ -811,11 +840,13 @@ const rendered = new Array(PAD_COUNT).fill(null);
 let subBuffer = null;
 
 /* Klipp, baklänges och kraft räknas in i ljudet en gång, sedan är uppspelningen gratis */
-function renderPad(i) {
-  const p = S.pads[i], src = padSource(i), pw = p.fx.power, dirty = pw.on && pw.type < 2 && pw.amt > 0;
+function renderPad(i, src) {
+  const p = S.pads[i], pw = p.fx.power, dirty = pw.on && pw.type < 2 && pw.amt > 0;
   const id = [p.start, p.end, p.rev, dirty ? pw.type + ':' + pw.amt.toFixed(2) : ''].join();
-  const c = rendered[i];
-  if (c && c.id === id && c.data === src.data) return c.buf;
+  let c = rendered[i];
+  if (!c || c.id !== id) c = rendered[i] = { id, bufs: new Map() };
+  if (c.bufs.has(src.data)) return c.bufs.get(src.data);
+  if (c.bufs.size > 12) c.bufs.clear();
   const a = Math.floor(p.start * src.data.length), z = Math.max(a + 64, Math.floor(p.end * src.data.length));
   const d = src.data.slice(a, z), n = d.length;
   if (!n) return null;
@@ -833,7 +864,7 @@ function renderPad(i) {
   for (let j = 0; j < f; j++) d[n - 1 - j] *= j / f;
   const buf = ctx.createBuffer(1, n, src.sr);
   buf.getChannelData(0).set(d);
-  rendered[i] = { id, data: src.data, buf };
+  c.bufs.set(src.data, buf);
   return buf;
 }
 function sub() {
@@ -858,7 +889,8 @@ function keyShift(p) {
 }
 
 function hit(i, vel, t, seq) {
-  const p = S.pads[i], fx = p.fx, buf = renderPad(i);
+  // Hur hårt slaget är för just den trumman: mönstrets styrkor är redan mixade per roll
+  const p = S.pads[i], fx = p.fx, force = seq ? Math.min(1, vel / (MIX[p.role] || 1)) : vel, from = padSource(i, force < 0.6, true), buf = renderPad(i, from);
   if (!buf || !p.vol || !vel) return;
   // Samma pad (och stängd hatt mot öppen) tystar det som redan ljuder
   for (const v of voices) if (v.t <= t && (v.i === i || (p.role === 'hat' && v.role === 'openhat'))) v.choke(t);
@@ -867,13 +899,14 @@ function hit(i, vel, t, seq) {
 
   const semi = (fx.tone.on ? (fx.tone.amt - 0.5) * 24 : 0) + keyShift(p);
   const src = ctx.createBufferSource(), env = gain(0), end = gain(1), nodes = [src, env, end];
-  src.buffer = buf; src.playbackRate.value = Math.pow(2, semi / 12);
+  src.buffer = buf; src.playbackRate.value = Math.pow(2, (semi + (from.real && p.role !== 'bass' && p.role !== 'stab' ? (Math.random() - 0.5) * 0.2 : 0)) / 12);
   const g = Math.pow(clamp(vel, 0, 1.2), 1.4) * p.vol;
   env.gain.setValueAtTime(g, t);
   if (fx.tone.on && fx.tone.type === 1) env.gain.setTargetAtTime(0, t + 0.07, 0.045);
   if (fx.tone.on && fx.tone.type === 2) env.gain.setTargetAtTime(0, t + 0.045, 0.005);
   src.connect(env);
   let last = env;
+  if (from.dull) { const f = filter('lowpass', 2500 + 13000 * force * force); env.connect(f); last = f; nodes.push(f); }   // svaga slag är mörkare
   if (fx.filter.on) {
     const a = fx.filter.amt, f = filter('lowpass', 1000);
     if (fx.filter.type === 0) { f.frequency.value = 16000 * Math.pow(0.0125, a); f.Q.value = 1 + a * 3; }
@@ -892,7 +925,7 @@ function hit(i, vel, t, seq) {
     const sg = gain(fx.power.amt * 1.1 * g, end); extra.connect(sg); nodes.push(extra, sg);
   }
   last.connect(end);
-  end.connect(seq ? N.padSeq : N.padLive);
+  end.connect(seq ? N.drumSeq : N.drumLive);
   if (fx.space.on && fx.space.amt > 0) {
     const s = gain(fx.space.amt * (fx.space.type === 0 ? 0.8 : 1), padSend(PAD_SPACE[fx.space.type], !seq));
     end.connect(s); nodes.push(s);
@@ -1152,10 +1185,13 @@ async function renderHand(ev, len, late) {
   }).sort((p, q) => p.a - q.a);
   // Ett ackord i taget, och en ton per remsa: nästa klipper av förra
   list.forEach((e, k) => { if (e.k === 'pad' || e.k === 'clip') return; const nx = list.slice(k + 1).find((o) => o.k === e.k && o.row === e.row && o.a > e.a); if (nx) e.z = Math.min(e.z, nx.a); });
+  const drums = KITS.find((q) => q.id === S.kit); await off.audioWorklet.addModule(new URL('./dsp.js?v=12', import.meta.url).href);
   const live = ctx, liveN = N, liveV = voices; ctx = off; voices = new Set();
   try {
     const out = gain(1, off.destination), f = S.chord.space, v = f.on ? f.amt : 0, m = N = { padSends: {} };
     m.liveRack = new Rack([out]); m.padLive = gain(GAIN.beat * S.levels.beat, out);
+    m.drumLive = new AudioWorkletNode(off, 'drum', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelInterpretation: 'speakers', processorOptions: { set: [drums.glue, drums.level] } });
+    m.drumLive.connect(m.padLive); if (drums.room) m.padLive.connect(gain(drums.room, m.liveRack.bus('room')));
     m.chordPump = gain(1); m.chords = gain(GAIN.chords * S.levels.chords, out); m.chordPump.connect(m.chords);
     if (v && f.type < 2) m.chords.connect(gain(f.type ? v : v * 0.8, m.liveRack.bus(f.type ? 'hall' : 'echo')));
     if (v && f.type === 2) for (let b = 0; b * T.spb < len * 2; b++) { const t = b * T.spb / sr; m.chordPump.gain.setTargetAtTime(1 - v * 0.95, t, 0.006); m.chordPump.gain.setTargetAtTime(1, t + 0.05, T.spb / sr * 0.2); }
@@ -1339,7 +1375,7 @@ async function renderSound(c, snd) {
   const from = loop ? Math.max(1, Math.ceil(2.5 / loop)) * loop : pre + lead;
   const len = loop ? loop + 0.03 : secs - pre + tail;
   const off = new OC(2, Math.ceil((from + len) * sr) + 256, sr);
-  await off.audioWorklet.addModule(new URL('./dsp.js?v=9', import.meta.url).href);
+  await off.audioWorklet.addModule(new URL('./dsp.js?v=12', import.meta.url).href);
   const live = ctx; ctx = off;                           // byggstenarna nedan skapar noder i ctx
   try {
     const pres = filter('peaking', 3200, 0.8, off.destination); pres.gain.value = 4;
@@ -2075,7 +2111,7 @@ function undoPads() {
 function newBeat(styleId) {
   const st = STYLES.find((s) => s.id === styleId) || STYLES.find((s) => s.id === S.style) || STYLES[0];
   const b = makeBeat(st.id, Math.floor(Math.random() * 1e9), S.pads.filter((p) => p.user).map((p) => p.role));
-  usePattern(b); S.style = st.id;
+  usePattern(b); S.style = st.id; if (S.kitAuto) { S.kit = STYLE_KIT[st.id] || 'trap'; setDrums(); }
   if (!S.song.blocks.length) setBpm(b.bpm || st.bpm);      // sång och loopar i låten är inspelade i sitt tempo
   changed();
 }
@@ -2230,7 +2266,7 @@ function layOut(p) {
   for (let i = 0; i < CLIP_COUNT; i++) { clipData[i] = null; clipTouched[i] = false; Object.assign(S.clips[i], { state: 'empty', vol: 1, dur: 0 }); }
   for (let i = 0; i < 4; i++) { loopSound[i] = null; loopBusy[i] = null; loopTouched[i] = false; Object.assign(S.loops[i], { state: 'empty', vol: 0.9, dub: null }); }
   S.song.blocks = []; S.song.beat = []; S.song.pos = 0; S.beatOff = false; S.pattern = emptyPattern();
-  loadSettings(p.settings); T.stepF = stepFrames(S.bpm); T.spb = T.stepF * 4;
+  loadSettings(p.settings); setDrums(); T.stepF = stepFrames(S.bpm); T.spb = T.stepF * 4;
   p.pads.forEach((v, i) => { if (v) { userData[i] = { data: v.data, sr: v.sr }; mergePad(S.pads[i], v.pad || {}); S.pads[i].user = true; } });
   p.assets.forEach(([id, v]) => loadAsset(id, { ...v })); p.clips.forEach((v, i) => v && loadClip(i, { ...v })); p.loops.forEach((v, i) => v && loadLoop(i, { ...v }));
   S.song.blocks = S.song.blocks.filter((b) => assets.has(b.a));
@@ -2355,6 +2391,21 @@ export const E = {
   padHit,
   setPad(i, patch) { if (!isPad(i) || !patch) return; padTouched[i] = true; mergePad(S.pads[i], patch); savePad(i); changed(); },
   setPadFx(i, id, patch) { if (!isPad(i) || !S.pads[i].fx[id]) return; mergeFx(S.pads[i].fx[id], patch, 2); savePad(i); changed(); },
+  kits: KITS, kitOf,
+  /* null: följ stilen */
+  setKit(id) { S.kitAuto = !id; S.kit = isKit(id) ? id : STYLE_KIT[S.style] || 'trap'; setDrums(); changed(); return needKit(S.kit); },
+  /* Byter ljud på en pad, null: följ setet. Ett eget ljud läggs undan i ångra. */
+  setPadSound(i, id) {
+    if (!isPad(i)) return;
+    if (S.pads[i].user) { undoState = snapshot(); userData[i] = null; Object.assign(S.pads[i], newPad(i)); padTouched[i] = true; dbPut(i); }
+    S.pads[i].src = isKit(id) ? id : null; changed(); return needKit(kitOf(i));
+  },
+  /* En takt smakprov av setet när inget annat spelar */
+  async kitTaste() {
+    if (S.playing || S.sampling || !(await init())) return;
+    wake(); const t = now() + 0.03;
+    [[0, 0, 1], [2, 0, 0.9], [2, 1, 0.45], [S.kit === 'house' ? 3 : 1, 2, 1], [2, 2, 0.9], [2, 3, 0.45], [0, 3, 0.8], [4, 4, 0.8], [0, 5, 1], [S.kit === 'house' ? 3 : 1, 6, 1], [8, 7, 0.7]].forEach(([i, k, v]) => hit(i, v, t + k * 0.17, false));
+  },
   /* Tillbaka till inbyggt ljud, volym och klipp, utan effekter. Beatet rörs inte. */
   resetPads(list) {
     list = list.filter(isPad); if (!list.length) return;
@@ -2418,5 +2469,5 @@ if (!loaded) {
 }
 if (!S.style) S.style = STYLES[0].id;
 tempo(S.bpm);
-E.ready = loadPads();
+needKit(S.kit); E.ready = loadPads();
 window.addEventListener('pagehide', () => { if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; saveSettings(); } });

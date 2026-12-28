@@ -581,7 +581,7 @@ export const STYLES = Object.entries(BEATS).map(([id, b]) => ({ id, name: b.name
 
 const VEL = { X: 0.96, x: 0.76, o: 0.5, g: 0.24 };
 // Mixbalans för kitets egna ljud, så att metall inte skär sönder i en mobilhögtalare.
-const MIX = { kick: 1, snare: 0.95, hat: 0.7, clap: 0.8, openhat: 0.62, perc: 0.72, tom: 0.8, rim: 0.66, shaker: 0.55, fx: 0.55, bass: 0.9, stab: 0.62 };
+export const MIX = { kick: 1, snare: 0.95, hat: 0.7, clap: 0.8, openhat: 0.62, perc: 0.72, tom: 0.8, rim: 0.66, shaker: 0.55, fx: 0.55, bass: 0.9, stab: 0.62 };
 
 // Rytmer för användarens egna ljud: [steg, ...], första steget är accenten.
 const MOTIFS = {
