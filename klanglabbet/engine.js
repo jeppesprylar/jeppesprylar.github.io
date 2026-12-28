@@ -326,7 +326,7 @@ function init() {
   const woke = ctx.resume().catch(() => {});
   initPromise = (async () => {
     try {
-      await ctx.audioWorklet.addModule(new URL('./dsp.js', import.meta.url).href);
+      await ctx.audioWorklet.addModule(new URL('./dsp.js?v=2', import.meta.url).href);
       build();
       kit();                                                 // synta trummorna nu, inte mitt i första slaget
     } catch (e) {
@@ -348,7 +348,7 @@ function build() {
   });
   const n = N = {};
   n.voice = wk('voice', 1, [2, 1]); n.perf = wk('perf', 2, [2, 2]);
-  n.looper = wk('looper', 1, [2]); n.tap = wk('tap', 1, [1]);
+  n.looper = wk('looper', 2, [2]); n.tap = wk('tap', 1, [1]);
   for (const k of ['voice', 'perf', 'looper', 'tap']) {
     n[k].onprocessorerror = () => fail('dsp', 'Ljudmotorn stannade. Ladda om sidan.');
   }
@@ -380,7 +380,7 @@ function build() {
   // Looperns ingång: handspelat fördröjs lika mycket som rösten är sen
   n.voiceLate = ctx.createDelay(1); n.voiceLate.delayTime.value = 0;
   n.handLate = ctx.createDelay(1); n.handLate.delayTime.value = 0.05;
-  n.perf.connect(n.voiceLate, 0); n.voiceLate.connect(n.looper); n.handLate.connect(n.looper);
+  n.perf.connect(n.voiceLate, 0); n.voiceLate.connect(n.looper, 0, 0); n.handLate.connect(n.looper, 0, 1);
   n.liveRack = new Rack([n.music, n.handLate]);
 
   n.padSeq = gain(GAIN.beat * S.levels.beat, n.music, n.throwSend);
@@ -397,7 +397,7 @@ function build() {
   n.clipTap = new AudioWorkletNode(ctx, 'tap', { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, processorOptions: { stereo: true } });
   n.perf.connect(n.clipTap, 0, 0); n.voiceIn.connect(n.clipTap, 0, 1); n.clipTap.connect(n.sink);
   n.clipTap.port.onmessage = ({ data }) => onClipChunk(data);
-  n.clips = gain(1, n.music, n.throwSend, n.handLate);
+  n.clips = gain(1, n.music, n.throwSend);
 
   n.voice.port.onmessage = onPitch;
   n.looper.port.onmessage = ({ data }) => { if (data && 'got' in data) { loopAsk[data.got]?.(data); return; } if (data && 'done' in data) { recDone(data.done); if (data.peak < 0.004) emit('loopSilent', data.done); } };
@@ -724,6 +724,7 @@ function stop() {
 }
 
 function tick() {
+  if (chord) handPlayed();                                   // ett ackord som hålls in genom starten
   measureLatency();
   const t = now(), look = document.hidden ? 1.3 : 0.12;
   schedulePump(t + look);
@@ -876,7 +877,7 @@ async function padHit(i, vel = 1) {
   if (!ready && !(await init())) return;
   wake();
   if (S.sampling) return;
-  hit(i, vel, now(), false);
+  hit(i, vel, now(), false); handPlayed();
   emit('pad', i);
   if (S.liveRec && S.playing) {
     const abs = Math.round((heardFrame() - T.start) / T.stepF);
@@ -903,10 +904,23 @@ function sendRec() {
   N.looper.port.postMessage({ type: 'rec', i: r.i, at: r.at, len: r.len, lat: Math.round(late * sr) });
   N.looper.port.postMessage({ type: 'gain', i: r.i, v: S.loops[r.i].vol });
 }
+/* Utan hörlurar hör micken allt som kommer ur högtalaren: beat, andra loopar och ackorden själva.
+   Spelar man något för hand under inspelningen får därför bara det vara med i loopen. */
+function handPlayed() {
+  const r = recQ[0], f = frameNow();
+  if (!r || !r.sent || r.hand || S.mic !== 'silent' || f < r.at - T.spb / 2 || f > r.at + r.len) return;
+  r.hand = true; N.looper.port.postMessage({ type: 'only', i: r.i, v: true });
+}
+function loopMic(i, on) {
+  if (!isLoop(i) || !ready) return;
+  loopSound[i] = null; N.looper.port.postMessage({ type: 'only', i, v: !on });
+}
 function recDone(i) {
   const k = recQ.findIndex((r) => r.i === i && r.sent);
   if (k < 0) return;
-  recQ.splice(k, 1);
+  const [r] = recQ.splice(k, 1);
+  if (r.hand) emit('loopHand', i);
+  else if (S.mic === 'silent' && (!patternEmpty() || S.loops.some((l, j) => j !== i && l.state === 'play'))) emit('loopBleed', i);
   if (S.loops[i].state === 'rec' || S.loops[i].state === 'armed') { S.loops[i].state = 'play'; changed(false); }
   sendRec();
 }
@@ -1040,6 +1054,7 @@ function playClip(i) {
   const c = clipData[i]; if (!c) return;
   const src = ctx.createBufferSource(), g = gain(S.clips[i].vol, N.clips), t = now() + 0.005;
   src.buffer = audioOf(c); src.connect(g);
+  if (recQ[0]?.sent) { g.connect(N.handLate); handPlayed(); }   // det som redan spelade när loopen startade ska inte med
   const p = clipPlay[i] = { src, g, t };
   src.onended = () => { src.disconnect(); g.disconnect(); if (clipPlay[i] === p) { clipPlay[i] = null; if (S.clips[i].state === 'play') { S.clips[i].state = 'ready'; changed(false); } } };
   src.start(t); S.clips[i].state = 'play'; changed(false);
@@ -1108,7 +1123,7 @@ async function renderSound(c, snd) {
   const from = loop ? Math.max(1, Math.ceil(2.5 / loop)) * loop : pre + lead;
   const len = loop ? loop + 0.03 : secs - pre + tail;
   const off = new OC(2, Math.ceil((from + len) * sr) + 256, sr);
-  await off.audioWorklet.addModule(new URL('./dsp.js', import.meta.url).href);
+  await off.audioWorklet.addModule(new URL('./dsp.js?v=2', import.meta.url).href);
   const live = ctx; ctx = off;                           // byggstenarna nedan skapar noder i ctx
   try {
     const pres = filter('peaking', 3200, 0.8, off.destination); pres.gain.value = 4;
@@ -1527,6 +1542,7 @@ function startChord(i) {
     env.gain.setTargetAtTime(1, t, 0.012); rel = 0.09;
   }
   oscs[0].onended = () => nodes.forEach((n) => n.disconnect());
+  handPlayed();
   const c = chord = {
     i, type, f,
     release(tau = rel) {
@@ -1880,7 +1896,7 @@ export const E = {
   newBeat,
   setLiveRec(on) { S.liveRec = !!on; changed(false); },
 
-  loopTap, loopClear,
+  loopTap, loopClear, loopMic,
   loopVol(i, v) { if (!isLoop(i)) return; S.loops[i].vol = clamp(v, 0, 1.2); loopGain(i); changed(false); },
   reSound, clipUse, songUse, dropAsset, hear, hush, hearing: () => !!heard, paintOn, unpainted, stutterStep,
   hearTime() { if (!heard) return null; const t = heard.from + Math.max(0, now() - lat - heard.t); return heard.loop ? wrapLoop(t, heard.loop) : t; }, soundNow, clipAsset: (i) => (isClip(i) ? clipData[i] : null),

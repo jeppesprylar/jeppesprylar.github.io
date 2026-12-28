@@ -1,5 +1,5 @@
 /* Klanglabbet – gränssnittet. Allt ljud sköts av engine.js. */
-import { E } from './engine.js';
+import { E } from './engine.js?v=2';
 import { STYLES } from './sampler.js';
 import { makeTimeline } from './timeline.js';
 import { paintSheet } from './paint.js';
@@ -878,6 +878,9 @@ E.on('pad', (i) => pads[typeof i === 'object' ? i.i : i]?.flash());
 E.on('sampleLevel', (v) => { sampleLevel = v; });
 E.on('sampleEnd', finishSample);
 E.on('loopSilent', (i) => say(`Spår ${i + 1} blev tyst. Slå på micken eller spela ackord.`, ['TÖM', () => { E.loopClear(i); queue(); }], 7000));
+E.on('loopHand', (i) => say(`Spår ${i + 1}: bara det du spelade kom med, inte micken.`, ['TA MED MICKEN', () => E.loopMic(i, true)], 6000));
+let bleedTold = false;
+E.on('loopBleed', () => { if (!bleedTold) say('Micken hörde även det som spelades i högtalaren. Med hörlurar kommer bara rösten med.', null, 7000); bleedTold = true; });
 E.on('error', (e) => { if (e?.code === 'unplugged' || e?.code === 'micLost') micChosen = null; say(e?.message || 'Något gick fel med ljudet.', null, 5000); queue(); });
 
 /* Tangentbord på dator: 1234 QWER ASDF spelar pads, mellanslag startar och stoppar. */

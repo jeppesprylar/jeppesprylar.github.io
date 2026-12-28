@@ -710,7 +710,9 @@ class PerfProcessor extends AudioWorkletProcessor {
 
 /* Fyra spår mot samma nolla (start). len får vara bråktal: läget räknas alltid från start,
    så looparna glider aldrig ifrån trumman. Skarven tonas mot ljudet strax före inspelningen,
-   därför är första anslaget orört och en hållen ton går runt utan glapp. */
+   därför är första anslaget orört och en hållen ton går runt utan glapp.
+   Ingång 0 är rösten, ingång 1 det handspelade. Varje spår sparar dels allt (L, R), dels bara det
+   handspelade (hL, hR): only väljer vilket som hörs, så micken kan lämnas utanför och hämtas tillbaka. */
 const SEAM = 256;
 class LooperProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -730,47 +732,51 @@ class LooperProcessor extends AudioWorkletProcessor {
       if (d.type === 'rec') {
         const t = this.tr[d.i] = this.blank(), cap = Math.ceil(d.len - 1e-6);
         t.len = d.len; t.L = new Float32Array(cap); t.R = new Float32Array(cap);
-        t.pL = new Float32Array(SEAM); t.pR = new Float32Array(SEAM);
+        t.hL = new Float32Array(cap); t.hR = new Float32Array(cap);
+        t.p = [0, 1, 2, 3].map(() => new Float32Array(SEAM));
         t.rec = true; t.at = Math.round(d.at); t.lat = Math.round(d.lat || 0); t.n = Math.floor(d.len + 1e-6);
       }
       if (d.type === 'clear') { const t = this.tr[d.i]; if (t.rec) this.tr[d.i] = this.blank(); else t.want = 0; t.dying = true; }
+      if (d.type === 'only') this.tr[d.i].only = !!d.v;
       if (d.type === 'get') {
         const t = this.tr[d.i], ok = t.len && !t.rec && !t.dying;
-        this.port.postMessage({ got: d.i, len: ok ? t.len : 0, l: ok ? t.L.slice() : null, r: ok ? t.R.slice() : null });
+        this.port.postMessage({ got: d.i, len: ok ? t.len : 0, l: ok ? (t.only ? t.hL : t.L).slice() : null, r: ok ? (t.only ? t.hR : t.R).slice() : null });
       }
       if (d.type === 'gain') { const t = this.tr[d.i]; if (!t.dying) t.want = d.v; }
     };
   }
-  blank() { return { len: 0, L: null, R: null, pL: null, pR: null, g: 0, want: 0.9, rec: false, at: 0, lat: 0, n: 0, peak: 0, dying: false }; }
+  blank() { return { len: 0, L: null, R: null, hL: null, hR: null, p: null, only: false, x: 0, g: 0, want: 0.9, rec: false, at: 0, lat: 0, n: 0, peak: 0, dying: false }; }
   // Stoppas takten mitt i en inspelning kastas det halva varvet
   cancel() {
     for (let i = 0; i < 4; i++) if (this.tr[i].rec) { this.tr[i] = this.blank(); this.port.postMessage({ cancelled: i }); }
   }
   process(inputs, outputs) {
-    const inL = inputs[0][0], inR = inputs[0][1] || inL, o = outputs[0], n = o[0].length;
+    const o = outputs[0], n = o[0].length;
     const start = this.start;
     if (start === null) return true;
     const oL = o[0], oR = o[1] || o[0];
     for (let j = 0; j < 4; j++) {
       const t = this.tr[j];
-      if (t.rec) this.write(t, j, inL, inR, n);
+      if (t.rec) this.write(t, j, inputs[0], inputs[1], n);
     }
     const from = Math.max(0, Math.ceil(start - currentFrame));
     for (let j = 0; j < 4; j++) {
       const t = this.tr[j];
       if (!t.len) continue;
-      const L = t.L, R = t.R, len = t.len, open = t.n ? t.at + t.n : 0;   // spelas först när varvet är klart
+      const { L, R, hL, hR, len } = t, open = t.n ? t.at + t.n : 0;   // spelas först när varvet är klart
       const first = Math.max(from, open - currentFrame);
       if (first >= n) continue;
-      let k = (currentFrame + first - start) % len, g = t.g;
+      let k = (currentFrame + first - start) % len, g = t.g, x = t.x;
+      const only = t.only ? 1 : 0;
       const cap = L.length, rate = currentFrame + first < open + 256 ? 0.2 : 0.02;   // första varvet: släpp fram ettan direkt
       for (let i = first; i < n; i++) {
         g += (t.want - g) * rate;
         const q = Math.min(cap - 1, (k + 1e-6) | 0);
-        oL[i] += L[q] * g; if (oR !== oL) oR[i] += R[q] * g;
+        x += (only - x) * 0.01;
+        oL[i] += (L[q] + (hL[q] - L[q]) * x) * g; if (oR !== oL) oR[i] += (R[q] + (hR[q] - R[q]) * x) * g;
         k += 1; if (k >= len - 1e-6) k -= len;
       }
-      t.g = g;
+      t.g = g; t.x = x;
       if (t.dying && g < 0.0005) this.tr[j] = this.blank();
     }
     let m = this.master;
@@ -782,27 +788,29 @@ class LooperProcessor extends AudioWorkletProcessor {
     if (this.stopping && (m === 0 || from >= n)) { this.start = this.pending; this.pending = null; this.stopping = false; this.master = 0; }
     return true;
   }
-  write(t, j, inL, inR, n) {
-    const L = t.L, R = t.R, len = t.len, cap = L.length, N = t.n;
+  write(t, j, voice, hand, n) {
+    const { L, R, hL, hR, len } = t, [p0, p1, p2, p3] = t.p, cap = L.length, N = t.n;
+    const vL = voice[0], vR = voice[1] || vL, iL = hand[0], iR = hand[1] || iL;
+    if (currentFrame < t.at + N) t.x = t.only ? 1 : 0;
     const q0 = currentFrame - t.at - t.lat;
     let base = (t.at - this.start) % len; if (base < 0) base += len;
     if (len - base < 1) base = 0;
     for (let i = Math.max(0, -SEAM - q0); i < n; i++) {
       const q = q0 + i;
-      let x = inL ? inL[i] : 0, y = inR ? inR[i] : 0;
-      if (q < 0) { t.pL[q + SEAM] = x; t.pR[q + SEAM] = y; continue; }
-      if (q >= N) { t.rec = false; t.pL = t.pR = null; this.port.postMessage({ done: j, peak: t.peak }); return; }
+      let u = iL ? iL[i] : 0, v = iR ? iR[i] : 0, x = u + (vL ? vL[i] : 0), y = v + (vR ? vR[i] : 0);
+      if (q < 0) { const k = q + SEAM; p0[k] = x; p1[k] = y; p2[k] = u; p3[k] = v; continue; }
+      if (q >= N) { t.rec = false; t.p = null; this.port.postMessage({ done: j, peak: t.peak }); return; }
       t.peak = Math.max(t.peak, x < 0 ? -x : x, y < 0 ? -y : y);
       const e = q - (N - SEAM);
       if (e >= 0) {
         const a = Math.PI / 2 * (e + 1) / (SEAM + 1), c = Math.cos(a), s = Math.sin(a);
-        x = x * c + t.pL[e] * s; y = y * c + t.pR[e] * s;
+        x = x * c + p0[e] * s; y = y * c + p1[e] * s; u = u * c + p2[e] * s; v = v * c + p3[e] * s;
       }
       let k = base + q; if (k >= len - 1e-6) k -= len;
       k = Math.min(cap - 1, (k + 1e-6) | 0);
-      L[k] = x; R[k] = y;
+      L[k] = x; R[k] = y; hL[k] = u; hR[k] = v;
       // Bråktalslängd: en plats blir över, fyll den med grannen
-      if (cap > N && (k === cap - 2 || (q === N - 1 && k + 1 < (base | 0)))) { L[k + 1] = x; R[k + 1] = y; }
+      if (cap > N && (k === cap - 2 || (q === N - 1 && k + 1 < (base | 0)))) { L[k + 1] = x; R[k + 1] = y; hL[k + 1] = u; hR[k + 1] = v; }
     }
   }
 }
