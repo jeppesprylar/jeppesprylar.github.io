@@ -1,5 +1,5 @@
 // Klanglabbets synt.
-import { T, slab, turned, canvasTex, Spring, sin, cos, PI, max, min, abs, clamp } from './studio.js';
+import { T, slab, turned, canvasTex, Spring, sin, cos, PI, max, min, abs, clamp } from './studio.js?v=16';
 const W = 3.4, D = 2.5, FRONT = .42, BACK = .86, BASE = .11, A = Math.atan((BACK - FRONT) / D);
 const KNOB = [.9, -.43], DISP = [-.7, -.62, 1.42, .72], LED = i => [-1.32 + i * .177, -.04], PAD = i => [-1.11 + (i % 4) * .74, i < 4 ? .385 : .83];
 const REST = -2.3 + .52 * 4.6;
@@ -55,7 +55,7 @@ export function synt() {
   const leds = [...Array(8)].map((_, i) => { const [x, z] = LED(i), c = i < 5 ? 0xff8a1c : i < 7 ? 0xff4a0c : 0xff1206, m = phys({ color: new T.Color(c).multiplyScalar(.16), emissive: c, emissiveIntensity: 0, roughness: .22, clearcoat: 1 }); mesh(slab(.115, .078, .034, .039, .03), m, [x, 0, z]); return m; });
 
   // Knappar
-  const pad = slab(.655, .365, .15, .085, .05, { dome: -.014 }), pads = [...Array(8)].map((_, i) => { const [x, z] = PAD(i), o = i === 7 ? 0xff5a1f : 0xd3cebf, m = phys({ color: o, roughness: .5, emissive: i === 7 ? 0xff3a08 : 0xffa050, emissiveIntensity: 0 }); return { o: mesh(pad, m, [x, -.012, z]), m, s: new Spring(2600, .42) }; });
+  const pad = slab(.655, .365, .15, .085, .05, { dome: -.014 }), pads = [...Array(8)].map((_, i) => { const [x, z] = PAD(i), o = i === 7 ? 0xff5a1f : 0xc9c3b3, m = phys({ color: o, roughness: .5, emissive: i === 7 ? 0xff3a08 : 0xffa050, emissiveIntensity: 0 }); return { o: mesh(pad, m, [x, -.012, z]), m, s: new Spring(2600, .42) }; });
 
   const S = { knob: new Spring(95, .36, REST), rock: new Spring(420, .28), lvl: 0, t: 9, nudge: 0, ph: 0 }, order = [0, 5, 2, 7, 4, 1, 6, 3], hit = i => .03 + i * .075;
   S.lvl = 2; let fired = 0;
@@ -66,7 +66,7 @@ export function synt() {
   };
   show();
   return {
-    root,
+    root, yaw: .42, eye: .3,
     play() { S.t = 0; fired = 0; S.knob.to = REST - .35; },
     nudge() { if (S.t > 3) { S.knob.v += 1.1; S.nudge = 1; } },
     // true så länge något rör sig
