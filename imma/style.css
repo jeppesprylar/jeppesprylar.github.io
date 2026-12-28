@@ -62,7 +62,35 @@ label > span { display: block; margin-bottom: 7px; color: var(--svag); }
 [data-n="5"] .kort .text, [data-n="6"] .kort .text { font-size: clamp(34px, 10vw, 50px); line-height: 1.08; }
 [data-n="5"] .kort.lang .text, [data-n="6"] .kort.lang .text { font-size: clamp(29px, 8.4vw, 42px); }
 .kort canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; transition: opacity .7s; border-radius: 30px; }
-.kort .hall { position: absolute; inset: 0; border-radius: 30px; touch-action: none; display: grid; place-items: center; background: radial-gradient(circle at 50% 50%, rgba(246, 190, 172, .5), rgba(190, 100, 88, .82)); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px); font: italic 400 34px/1.1 Newsreader, serif; color: #2e080b; width: 100%; }
+.lager { position: absolute; inset: 0; border-radius: 30px; overflow: hidden; touch-action: none; transition: opacity .5s; font: italic 400 30px/1.1 Newsreader, serif; }
+.lager.borta { pointer-events: none; }
+.glas { width: 100%; display: grid; place-items: center; color: #2e080b; background: radial-gradient(circle at 50% 50%, #e6a895, #a8574e); }
+.glas.borta, .morker.borta { opacity: 0; }
+.ledtext { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; pointer-events: none; color: #ffe6dc; transition: opacity .3s; }
+.tyg { position: absolute; top: 0; bottom: 0; width: 50.2%; background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .025) 0 2px, transparent 2px 5px), linear-gradient(100deg, #4a0d18, #7d1a28 55%, #5a101c); transition: transform .5s cubic-bezier(.5, 0, .2, 1); }
+.tyg.v { left: 0; }
+.tyg.h { right: 0; background: repeating-linear-gradient(65deg, rgba(255, 255, 255, .025) 0 2px, transparent 2px 5px), linear-gradient(80deg, #5a101c, #7d1a28 45%, #4a0d18); }
+.borta .tyg.v { transform: translateX(-104%) !important; }
+.borta .tyg.h { transform: translateX(104%) !important; }
+.borta .ledtext, .borta .grepp { opacity: 0; }
+.kedja { cursor: grab; }
+.kedja .tyg.v { border-right: 4px dotted #d9a47c; }
+.kedja .tyg.h { border-left: 4px dotted #d9a47c; }
+.kedja .ledtext { width: 50%; text-align: center; }
+.grepp { position: absolute; left: 50%; top: 4%; width: 26px; height: 58px; margin-left: -13px; border-radius: 9px 9px 14px 14px; background: linear-gradient(90deg, #b97e58, #f3cda7 45%, #a8693f); box-shadow: 0 6px 18px rgba(0, 0, 0, .5); }
+.grepp::after { content: ''; position: absolute; left: 7px; right: 7px; bottom: 8px; height: 20px; border-radius: 6px; background: #4a0d18; }
+.knappt .ledtext { bottom: 3%; font-size: 24px; }
+.knappen { position: absolute; left: 50%; width: 60px; height: 60px; padding: 0; margin: -30px 0 0 -30px; border-radius: 50%; background: radial-gradient(circle at 38% 40%, #4a0d18 0 3px, transparent 4px), radial-gradient(circle at 62% 40%, #4a0d18 0 3px, transparent 4px), radial-gradient(circle at 38% 62%, #4a0d18 0 3px, transparent 4px), radial-gradient(circle at 62% 62%, #4a0d18 0 3px, transparent 4px), radial-gradient(circle at 40% 30%, #f7d5b5, #b87a50 85%); transition: transform .35s, opacity .35s; }
+.knappen:disabled { transform: translateY(40px) rotate(80deg) scale(.5); opacity: 0; }
+.morker { background: #080203; cursor: pointer; }
+.morker.lyser { -webkit-mask: radial-gradient(circle 110px at var(--x) var(--y), transparent 40%, #000 100%); mask: radial-gradient(circle 110px at var(--x) var(--y), transparent 40%, #000 100%); }
+.morker .ledtext { bottom: 46%; }
+.lyser .ledtext { opacity: 0; }
+.halva { width: 100%; height: 100%; overflow-wrap: anywhere; padding: 8px; font: inherit; touch-action: none; }
+.par .tyg { transition: transform .5s, filter .5s; }
+.par .tyg.varm { filter: brightness(1.75) saturate(1.2); }
+.viska { width: 100%; color: var(--text); }
+.viskad { animation: in 1s both; }
 .dolt > .text, .dolt > .svag { visibility: hidden; }
 .brickor { display: flex; flex-direction: column; gap: 6px; }
 .bricka { text-align: left; min-height: 44px; padding: 9px 16px; border-radius: 16px; background: rgba(18, 5, 8, .55); font-size: 15px; width: 100%; }
@@ -82,3 +110,14 @@ label > span { display: block; margin-bottom: 7px; color: var(--svag); }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 h2 + .kort { min-height: min(48vh, 400px); }
 @media (max-height: 700px) { #scen { padding-top: calc(env(safe-area-inset-top) + 62px); padding-bottom: 14px; } #scen > .in { gap: 12px; } .fraga p { font-size: 24px; margin-bottom: 10px; } .tre button { min-height: 48px; } .val { padding: 9px 2px; } .val b { font-size: 28px; } .knapp { min-height: 52px; padding: 11px 20px; } .kort { min-height: 280px; } h1 { font-size: 32px; } .lista li { padding: 9px 0; }  .hjarta { width: 190px; font-size: 56px; } }
+h1.small { font-size: clamp(54px, 16.5vw, 82px); line-height: .98; }
+.rullar { display: flex; flex-direction: column; gap: 2px; }
+.rulle { font: italic 400 clamp(32px, 9.4vw, 46px)/1.1 Newsreader, serif; min-height: 2.2em; display: flex; align-items: center; opacity: .5; border-top: 1px solid var(--kant); text-wrap: balance; }
+.rulle.satt { opacity: 1; text-shadow: 0 0 34px var(--glod); }
+.prickar { display: flex; gap: 8px; }
+.prickar i { flex: 1; height: 5px; border-radius: 3px; background: var(--kant); transition: background .5s; }
+.prickar .pa { background: var(--text); }
+#scen .kort.het { background: linear-gradient(165deg, #ff5a36, #b3122c 60%, #6d0a22); border-radius: 30px; padding: 30px 26px; box-shadow: 0 0 110px -8px #ff4a2e; animation: glod 2.4s ease-in-out infinite; }
+#scen .kort.het .svag { color: #fff; }
+@keyframes glod { 50% { box-shadow: 0 0 150px 14px #ff4a2e; } }
+.tum.snabb button { transition: none; }
