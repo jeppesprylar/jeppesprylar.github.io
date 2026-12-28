@@ -6,8 +6,8 @@
    Rösten och musiken delar aldrig effekter: i tyst läge är monitorn stängd
    och då finns ingen väg från mikrofonen till högtalaren. */
 
-import { makeKit, chop, trimSingle, STYLES, makeBeat, ROLES, ROLE_LABELS, PAD_COUNT, MIX } from './sampler.js?v=12';
-import { KITS, STYLE_KIT, loadKit } from './kits.js?v=12';
+import { makeKit, chop, trimSingle, STYLES, makeBeat, ROLES, ROLE_LABELS, PAD_COUNT, MIX } from './sampler.js?v=14';
+import { KITS, STYLE_KIT, loadKit } from './kits.js?v=14';
 
 const KEY = 'klanglabbet2';
 const KIT_SR = 48000;
@@ -381,7 +381,7 @@ function init() {
   const woke = ctx.resume().catch(() => {});
   initPromise = (async () => {
     try {
-      await ctx.audioWorklet.addModule(new URL('./dsp.js?v=12', import.meta.url).href);
+      await ctx.audioWorklet.addModule(new URL('./dsp.js?v=14', import.meta.url).href);
       build();
       kit();                                                 // synta trummorna nu, inte mitt i första slaget
     } catch (e) {
@@ -1185,7 +1185,7 @@ async function renderHand(ev, len, late) {
   }).sort((p, q) => p.a - q.a);
   // Ett ackord i taget, och en ton per remsa: nästa klipper av förra
   list.forEach((e, k) => { if (e.k === 'pad' || e.k === 'clip') return; const nx = list.slice(k + 1).find((o) => o.k === e.k && o.row === e.row && o.a > e.a); if (nx) e.z = Math.min(e.z, nx.a); });
-  const drums = KITS.find((q) => q.id === S.kit); await off.audioWorklet.addModule(new URL('./dsp.js?v=12', import.meta.url).href);
+  const drums = KITS.find((q) => q.id === S.kit); await off.audioWorklet.addModule(new URL('./dsp.js?v=14', import.meta.url).href);
   const live = ctx, liveN = N, liveV = voices; ctx = off; voices = new Set();
   try {
     const out = gain(1, off.destination), f = S.chord.space, v = f.on ? f.amt : 0, m = N = { padSends: {} };
@@ -1270,7 +1270,15 @@ function setClip(i, l, r, rate, raw) {
   saveClip(i); changed(false);
   return true;
 }
+/* Under REC sparas rösten för sig, så att den kan läggas på en sångknapp utan beatet */
+let takeVoice = null;
+const tapSync = () => N.clipTap.port.postMessage(!!(clipRec || (take && takeVoice)));
 function onClipChunk([a, b, c]) {
+  const v = take && takeVoice;
+  if (v && v.len < MAX_CLIP * 2 * sr) {
+    for (let k = 0; k < a.length; k++) v.top = Math.max(v.top, Math.abs(a[k]), Math.abs(b[k]));
+    v.l.push(pack(a)); v.r.push(pack(b)); v.d.push(pack(c)); v.len += a.length;
+  }
   const r = clipRec; if (!r || r.done) return;
   r.l.push(a); r.r.push(b); r.d.push(c); r.len += a.length;
   if (r.len >= MAX_CLIP * sr) clipStop();
@@ -1287,11 +1295,11 @@ async function clipTap(i) {
   if (S.mic === 'off') return fail('needMic', 'Slå på micken först.');
   clipsQuiet();                                              // annars sjunger högtalaren med
   clipRec = { i, l: [], r: [], d: [], len: 0, lv: S.levels.voice, snd: soundNow(), beat: S.playing && (S.song.on || arr) ? ((now() - lat - 0.016) * sr - T.start) / T.spb : null };
-  c.state = 'rec'; N.clipTap.port.postMessage(true); changed(false);
+  c.state = 'rec'; tapSync(); changed(false);
 }
 function clipStop() {
   const r = clipRec; if (!r) return;
-  clipRec = null; N.clipTap.port.postMessage(false);
+  clipRec = null; tapSync();
   const join = (p) => { const o = new Float32Array(r.len); let k = 0; for (const c of p) { o.set(c, k); k += c.length; } return o; };
   S.clips[r.i].state = 'empty';
   const ok = r.len > sr * 0.1 && setClip(r.i, join(r.l), join(r.r), sr, { dry: join(r.d), beat: r.beat, lv: r.lv, snd: r.snd });
@@ -1338,9 +1346,14 @@ function clipVol(i, v) {
   if (clipPlay[i]) to(clipPlay[i].g.gain, S.clips[i].vol);
   clearTimeout(clipVolT); clipVolT = setTimeout(() => saveClip(i), 400); changed(false);
 }
-/* Lägger en färdig tagning på en knapp */
-async function clipFromTake(i, blob) {
+/* Lägger en färdig tagning på en knapp: bara rösten, eller hela ljudet */
+async function clipFromTake(i, blob, whole) {
   if (!isClip(i) || !(await init())) return false;
+  if (!whole) {
+    const v = takeVoice; if (!v) return false;
+    const join = (p) => { const o = new Float32Array(v.len); let k = 0; for (const c of p) for (let q = 0; q < c.length; q++) o[k++] = c[q] / 32767; return o; };
+    return setClip(i, join(v.l), join(v.r), sr, { dry: join(v.d), beat: null, lv: v.lv, snd: v.snd });
+  }
   try {
     const b = await ctx.decodeAudioData(await blob.arrayBuffer());
     const l = b.getChannelData(0), r = b.getChannelData(b.numberOfChannels > 1 ? 1 : 0), n = Math.min(b.length, MAX_CLIP * 2 * b.sampleRate);
@@ -1375,7 +1388,7 @@ async function renderSound(c, snd) {
   const from = loop ? Math.max(1, Math.ceil(2.5 / loop)) * loop : pre + lead;
   const len = loop ? loop + 0.03 : secs - pre + tail;
   const off = new OC(2, Math.ceil((from + len) * sr) + 256, sr);
-  await off.audioWorklet.addModule(new URL('./dsp.js?v=12', import.meta.url).href);
+  await off.audioWorklet.addModule(new URL('./dsp.js?v=14', import.meta.url).href);
   const live = ctx; ctx = off;                           // byggstenarna nedan skapar noder i ctx
   try {
     const pres = filter('peaking', 3200, 0.8, off.destination); pres.gain.value = 4;
@@ -1713,7 +1726,7 @@ async function songExport() {
   if (exporting || !songLen()) return null;
   if (take || !(await init())) return null;
   micOff();
-  if (!(await takeStart())) return null;
+  if (!(await takeStart(true))) return null;
   const ended = new Promise((r) => { exporting = r; });
   if (!(await songPlay(0))) { exporting = null; await takeStop(); return null; }
   await ended; exporting = null;
@@ -2137,7 +2150,7 @@ function buildFinish(src, dest) {
   c.threshold.value = -17; c.knee.value = 10; c.ratio.value = 2.4; c.attack.value = 0.02; c.release.value = 0.2;
   src.connect(f); f.connect(low); low.connect(air); air.connect(c); c.connect(gain(1.5, limiter(dest)));
 }
-async function takeStart() {
+async function takeStart(song) {
   if (take) return true;
   if (!(await init())) return false;
   if (take) return true;
@@ -2152,13 +2165,14 @@ async function takeStart() {
     k.done = new Promise((res) => { mr.onstop = res; mr.onerror = res; });
     mr.start(1000);
   } catch { take = null; return fail('recorder', 'Inspelningen gick inte att starta. Försök igen.'); }
+  takeVoice = song === true ? null : { l: [], r: [], d: [], len: 0, top: 0, lv: S.levels.voice, snd: soundNow() }; tapSync();
   S.recording = true; changed(false);
   return true;
 }
 async function takeStop() {
   const k = take;
   if (!k) return null;
-  take = null; S.recording = false; changed(false);
+  take = null; tapSync(); S.recording = false; changed(false);
   if (k.mr.state !== 'inactive') k.mr.stop();
   await k.done;
   const mime = (k.mr.mimeType || (k.chunks[0] && k.chunks[0].type) || 'audio/webm').split(';')[0];
@@ -2166,7 +2180,7 @@ async function takeStop() {
   if (!blob.size) { fail('recorder', 'Inspelningen blev tom. Försök igen.'); return null; }
   if (takeUrl) URL.revokeObjectURL(takeUrl);
   takeUrl = URL.createObjectURL(blob);
-  return { blob, url: takeUrl, ext: mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm' };
+  return { blob, url: takeUrl, voice: takeVoice ? takeVoice.top > 0.02 : null, ext: mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm' };
 }
 
 /* ---------- Hitta tonart ---------- */

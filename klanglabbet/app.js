@@ -1,7 +1,7 @@
 /* Klanglabbet – gränssnittet. Allt ljud sköts av engine.js. */
-import { E } from './engine.js?v=12';
-import { STYLES } from './sampler.js?v=12';
-import { makeTimeline } from './timeline.js?v=12';
+import { E } from './engine.js?v=14';
+import { STYLES } from './sampler.js?v=14';
+import { makeTimeline } from './timeline.js?v=14';
 import { paintSheet } from './paint.js';
 import { h, setText, clamp, gesture, holdKey, fxTile, knob, sheet, sheetOpen } from './controls.js';
 
@@ -514,7 +514,7 @@ press2($('play'), () => attempt(async () => { if (ui.tab !== 'arr' || S.playing)
 let takeT0 = 0, takeBusy = false;
 $('rec').onclick = async () => {
   if (takeBusy) { if (S.recording && S.song.on) E.stop(); return; } takeBusy = true;
-  if (!S.recording) { await attempt(() => E.takeStart()); takeT0 = performance.now(); if (S.recording) { if (S.mic === 'off' && !S.playing) say('Spelar in, men inget låter än. Tryck MICK eller SPELA.', null, 6000); else say('Spelar in allt. Tryck REC igen när du är klar.'); } } else { const t = await attempt(() => E.takeStop()); if (t?.blob) takeSheet(t); }
+  if (!S.recording) { await attempt(() => E.takeStart()); takeT0 = performance.now(); if (S.recording) { if (S.mic === 'off' && !S.playing) say('Spelar in, men inget låter än. Tryck MICK eller SPELA.', null, 6000); else say('Spelar in både rösten och beatet. Tryck REC igen när du är klar.'); } } else { const t = await attempt(() => E.takeStop()); if (t?.blob) takeSheet(t); }
   takeBusy = false; queue();
 };
 function takeSheet(t, title = 'Tagningen är klar') {
@@ -522,7 +522,7 @@ function takeSheet(t, title = 'Tagningen är klar') {
   const name = `klanglabbet-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${t.ext}`;
   const url = t.url || URL.createObjectURL(t.blob), length = (performance.now() - takeT0) / 1000;
   const au = new Audio(url); au.preload = 'auto';
-  let raf = 0, kept = false;
+  let raf = 0, kept = false, whole = !t.voice;
   const note = h('p', { role: 'status' }, 'Tagningen försvinner när du stänger, om du inte lägger den på en knapp, sparar eller delar den.');
   sheet(title, (close) => {
     const bar = h('i'), time = h('div', { class: 't' }, clock(length)), btn = h('button', { class: 'key bone', type: 'button' }, 'Lyssna');
@@ -538,6 +538,11 @@ function takeSheet(t, title = 'Tagningen är klar') {
         h('a', { class: 'key ' + (can ? '' : 'sig'), href: url, download: name, onclick: () => { kept = true; note.textContent = 'Sparad. Titta bland dina hämtade filer.'; } }, 'Spara'),
         can && h('button', { class: 'key sig', type: 'button', onclick: () => navigator.share({ files: [file], title: 'Klanglabbet' }).then(() => { kept = true; note.textContent = 'Delad.'; }, (e) => { if (e.name !== 'AbortError') note.textContent = 'Det gick inte att dela. Tryck Spara i stället.'; }) }, 'Dela')),
       h('h3', {}, 'Lägg på en knapp i SÅNG'),
+      t.voice ? (() => {
+        const b = [['Bara rösten', false], ['Rösten och beatet', true]].map(([x, v]) => h('button', { class: 'key', type: 'button', onclick: () => { whole = v; mark(); } }, x));
+        const mark = () => b.forEach((e, k) => e.setAttribute('aria-pressed', String(!!k === whole)));
+        mark(); return h('div', { class: 'g2 what' }, ...b);
+      })() : t.voice === false && h('p', {}, 'Ingen röst hördes i tagningen, så knappen får hela ljudet.'),
       h('div', { class: 'slots' }, S.clips.map((c, i) => {
         const full = c.state !== 'empty', b = h('button', { class: 'key', type: 'button', 'aria-label': `Lägg på knapp ${i + 1}${full ? ', ersätter det som ligger där' : ''}` });
         const text = () => b.replaceChildren(String(i + 1), h('small', {}, full ? clock(c.dur) : 'Tom'));
@@ -545,7 +550,7 @@ function takeSheet(t, title = 'Tagningen är klar') {
         b.onclick = async () => {
           if (full && !ask) { b.replaceChildren('Ersätt?'); ask = setTimeout(() => { ask = 0; text(); }, 2800); return; }
           clearTimeout(ask); ask = 0; b.disabled = true;
-          const ok = await attempt(() => E.clipFromTake(i, t.blob)); b.disabled = false; text();
+          const ok = await attempt(() => E.clipFromTake(i, t.blob, whole)); b.disabled = false; text();
           if (!ok) { note.textContent = 'Tagningen gick inte att lägga på knappen. Är den tyst?'; return; }
           kept = true; ui.clip = i; close(); setTab('song'); say(`Ligger på knapp ${i + 1}. Tryck på den för att spela.`);
         };
