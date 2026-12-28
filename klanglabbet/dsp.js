@@ -1,7 +1,9 @@
 /* Klanglabbet – ljudmotorns hjärta. Körs i ljudtråden (AudioWorklet).
    voice  : Auto-Tune, stämmor, robot, kropp, smuts, svaj, hack
    perf   : stutter, bandstopp och lyft på hela mixen
-   looper : fyra spår i exakt takt
+   looper : fyra spår i exakt takt, och ett femte för pålägg
+   glue   : beat och loopar viker sig lite när någon sjunger
+   finish : jämnar ut styrkan i det som sparas
    tap    : skickar rått mikrofonljud till samplern */
 
 const TAU = Math.PI * 2;
@@ -113,13 +115,14 @@ class Singer {
   }
 }
 
-const HARMONY = [[-7, 7], [2], [2, 4], [-7, 2, 4, 7]];   // steg i skalan
-const HARMONY_SEMI = { '-7': -12, 2: 4, 4: 7, 7: 12 };   // när alla toner är tillåtna
+const HARMONY = [[-7, 7], [2], [2, 4, -3], [0, 0, 0, 7]];   // steg i skalan. Kör: många som sjunger samma ton
+const HARMONY_SEMI = { '-7': -12, '-3': -5, 0: 0, 2: 4, 4: 7, 7: 12 };   // när alla toner är tillåtna
 const PENT = { minor: [0, 3, 5, 7, 10], major: [0, 2, 4, 7, 9] };
 const FULL = { minor: [0, 2, 3, 5, 7, 8, 10], major: [0, 2, 4, 5, 7, 9, 11] };
 const GALLOP = [1, 0, 1, 1, 0, 1, 1, 0];
 const PAN = [0.2, 0.8, 0.35, 0.65];
-const FORMANT = [-0.72, -0.45, 0.42, 0.7];
+const CROWD_PAN = [0.05, 0.95, 0.5, 0.3], CROWD_CENT = [-0.19, 0.17, 0.09, -0.12], CROWD_BODY = [0.84, 1.17, 0.93, 1.08];
+const FORMANT = [-0.72, -0.62, 0.5, 0.7];
 /* Uppmätt utjämning så att varje effekt ligger nära den torra röstens styrka */
 const BODY_DB = [[2, 0.3], [0.2, 1.8], [0.2, 2.2], [0.3, 5]];   // [direkt, vid fullt utslag]
 const BODY_GAIN = (type, a) => (a === 0 ? 1 : Math.pow(10, (BODY_DB[type][0] * Math.min(1, a * 10) + BODY_DB[type][1] * a) / 20));
@@ -141,7 +144,8 @@ class VoiceProcessor extends AudioWorkletProcessor {
     };
     this.s = { harm: 0, robot: 0, body: 0, dirt: 0, sway: 0, pump: 0 };
     this.s0 = { harm: 0, robot: 0, body: 0, dirt: 0, sway: 0, pump: 0 };
-    this.dirtC = 0; this.swayC = 0;
+    this.darkK = this.darkL = this.darkR = 0;
+    this.dirtC = 0; this.swayC = 0; this.duck = 1;
     this.port.onmessage = (e) => Object.assign(this.p, e.data);
     if (o && o.processorOptions && o.processorOptions.p) Object.assign(this.p, o.processorOptions.p);
 
@@ -373,12 +377,21 @@ class VoiceProcessor extends AudioWorkletProcessor {
 
   process(inputs, outputs) {
     const inp = inputs[0] && inputs[0][0], L = outputs[0][0], R = outputs[0][1] || L;
-    const Sh = outputs[1] && outputs[1][0], n = L.length;
+    const Sh = outputs[1] && outputs[1][0], D = outputs[2] && outputs[2][0], n = L.length;
     let at = 0;
     while (at < n) {
       const len = Math.min(n - at, BLOCK - this.hop);
       this.block(inp, L, R, Sh, at, len);
       at += len;
+    }
+    // Ekot och rummet tar ett steg tillbaka medan man sjunger och kommer fram i pauserna
+    if (D) {
+      let q = this.duck;
+      for (let i = 0; i < n; i++) {
+        const a = Math.abs(L[i]) + Math.abs(R[i]), to = 1 - 0.65 * (a > 0.24 ? 1 : a / 0.24);
+        q += (to - q) * (to < q ? 0.004 : 0.00016); D[i] = q;
+      }
+      this.duck = q;
     }
     this.rep += n;
     if (this.rep > sampleRate / 40) {
@@ -472,14 +485,14 @@ class VoiceProcessor extends AudioWorkletProcessor {
       this.dblR.render(this, t, len, lead === null ? null : lead - 0.08, form * 0.97, wide, v);
       for (let i = 0; i < len; i++) r[i] += v[i];
     }
-    const parts = s.harm > 0 ? HARMONY[p.harmC].length : 0;
+    const parts = s.harm > 0 ? HARMONY[p.harmC].length : 0, crowd = p.harmC === 3;
     const dev = lead === null ? 0 : this.out - this.note;
     for (let c = 0; c < 4; c++) {
       const on = c < parts, note = this.choirNotes[c];
       if (!on && !this.choir[c].count) continue;
-      this.choir[c].render(this, t, len, lead === null || note === null ? null : note + dev + oct + (c & 1 ? 0.05 : -0.05), form * (c & 1 ? 1.05 : 0.95), on ? 1 : 0, v);
+      this.choir[c].render(this, t, len, lead === null || note === null ? null : note + dev + oct + (crowd ? CROWD_CENT[c] : c & 1 ? 0.05 : -0.05), form * (crowd ? CROWD_BODY[c] : c & 1 ? 1.05 : 0.95), on ? 1 : 0, v);
       const k = lead === null ? 0.25 : 0.95, g1 = this.harmK;
-      const gl = (1 - PAN[c]) * 1.3, gr = PAN[c] * 1.3;
+      const pan = crowd ? CROWD_PAN[c] : PAN[c], gl = (1 - pan) * 1.3, gr = pan * 1.3;
       for (let i = 0; i < len; i++) {
         const g = (s0.harm + (s.harm - s0.harm) * i * step) * (g1 + (k - g1) * i * step), y = v[i] * g;
         l[i] += y * gl; r[i] += y * gr;
@@ -514,6 +527,12 @@ class VoiceProcessor extends AudioWorkletProcessor {
     }
     this.comp = flush(comp); this.airL.rest(); this.airR.rest();
 
+    const k0 = this.darkK, k1 = this.darkK = flush(k0 + ((bc === 1 ? s.body * 0.8 : 0) - k0) * 0.2);
+    if (k1 > 1e-4) {                                      // Mörk: diskanten läggs undan
+      const f = 1 - Math.exp(-TAU * 1100 / sampleRate); let a = this.darkL, c = this.darkR;
+      for (let i = 0; i < len; i++) { const k = k0 + (k1 - k0) * i * step, u = 1 + k * 0.45; a += (l[i] - a) * f; c += (r[i] - c) * f; l[i] = (l[i] + (a - l[i]) * k) * u; r[i] = (r[i] + (c - r[i]) * k) * u; }
+      this.darkL = flush(a); this.darkR = flush(c);
+    }
     if (s.dirt > 0 || s0.dirt > 0) this.dirt(len);
     this.sway(len);
 
@@ -588,16 +607,18 @@ class VoiceProcessor extends AudioWorkletProcessor {
       const a = a0 + (a1 - a0) * i * step, s1 = s0 + ds * i, s2 = c0 + dc * i;
       let x = l[i], y = r[i];
       cl[cw] = x + this.fbL; cr[cw] = y + this.fbR;
-      if (type === 3) { const g = 1 + a * 0.45; l[i] = x * g * (1 - a * 0.5 * (1 + s1)); r[i] = y * g * (1 - a * 0.5 * (1 - s1)); }
-      else {
-        const ml = type === 0 ? 14 + 5 * s1 : type === 1 ? 3.2 + 2.9 * s1 : 6 + 5 * a * s1;
-        const mr = type === 0 ? 19 + 5 * s2 : type === 1 ? 3.2 + 2.9 * s2 : ml;
+      {
+        const ml = type === 0 ? 14 + 5 * s1 : type === 1 ? 3.2 + 2.9 * s1 : type === 3 ? 1.2 + 0.9 * a * s2 : 6 + 5 * a * s1;
+        const mr = type === 0 ? 19 + 5 * s2 : type === 1 ? 3.2 + 2.9 * s2 : type === 3 ? 1.2 - 0.9 * a * s2 : ml;
         const q = cw - ml * k + 4096, j = q | 0, f = q - j, e = cw - mr * k + 4096, h = e | 0, g = e - h;
         const u = cl[j & 4095] * (1 - f) + cl[(j + 1) & 4095] * f, z = cr[h & 4095] * (1 - g) + cr[(h + 1) & 4095] * g;
         if (type === 0) { l[i] = x * (1 - a * 0.3) + u * a * 0.8; r[i] = y * (1 - a * 0.3) + z * a * 0.8; }
         else if (type === 1) {
           this.fbL = clamp(u * a * 0.78, -1, 1); this.fbR = clamp(z * a * 0.78, -1, 1);
           const d = 1 - 0.36 * a; l[i] = (x + u * a) * d; r[i] = (y + z * a) * d;
+        } else if (type === 3) {                          // Snurr: roterande högtalare, tonen böjs när den svänger förbi
+          const m = Math.min(1, a * 8), g = 1 + a * 0.55, v = Math.min(1, a * 1.25) * 0.43;
+          l[i] = (x + (u - x) * m) * g * (1 - v * (1 + s1)); r[i] = (y + (z - y) * m) * g * (1 - v * (1 - s1));
         } else { const m = Math.min(1, a * 8); l[i] = x + (u - x) * m; r[i] = y + (z - y) * m; }
       }
       cw = (cw + 1) & 4095;
@@ -718,7 +739,7 @@ class LooperProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.start = null; this.pending = null; this.stopping = false; this.master = 0;
-    this.tr = [0, 1, 2, 3].map(() => this.blank());
+    this.tr = [0, 1, 2, 3, 4].map(() => this.blank());     // 4: pålägg, innan de blandats in
     this.port.onmessage = ({ data: d }) => {
       if (d.type === 'transport') {
         if (d.start === null || d.start === undefined) {
@@ -738,30 +759,46 @@ class LooperProcessor extends AudioWorkletProcessor {
       }
       if (d.type === 'clear') { const t = this.tr[d.i]; if (t.rec) this.tr[d.i] = this.blank(); else t.want = 0; t.dying = true; }
       if (d.type === 'only') this.tr[d.i].only = !!d.v;
+      if (d.type === 'load') {                             // färdigt ljud: det gamla tonar ut medan det nya tonar in
+        const o = this.tr[d.i], t = this.tr[d.i] = this.blank();
+        t.len = d.len; t.L = t.hL = d.l; t.R = t.hR = d.r; t.want = d.v;
+        if (this.start !== null && o.len && !o.rec && o.g > 0.001) t.old = { L: o.only ? o.hL : o.L, R: o.only ? o.hR : o.R, len: o.len, g: o.g };
+      }
       if (d.type === 'get') {
         const t = this.tr[d.i], ok = t.len && !t.rec && !t.dying;
-        this.port.postMessage({ got: d.i, len: ok ? t.len : 0, l: ok ? (t.only ? t.hL : t.L).slice() : null, r: ok ? (t.only ? t.hR : t.R).slice() : null });
+        const m = { got: d.i, len: ok ? t.len : 0 };
+        if (ok) for (const k of ['L', 'R', 'hL', 'hR']) m[k] = t[k].slice();
+        this.port.postMessage(m, ok ? [m.L.buffer, m.R.buffer, m.hL.buffer, m.hR.buffer] : []);
       }
       if (d.type === 'gain') { const t = this.tr[d.i]; if (!t.dying) t.want = d.v; }
     };
   }
-  blank() { return { len: 0, L: null, R: null, hL: null, hR: null, p: null, only: false, x: 0, g: 0, want: 0.9, rec: false, at: 0, lat: 0, n: 0, peak: 0, dying: false }; }
+  blank() { return { len: 0, L: null, R: null, hL: null, hR: null, p: null, only: false, x: 0, g: 0, want: 0.9, rec: false, old: null, at: 0, lat: 0, n: 0, peak: 0, dying: false }; }
   // Stoppas takten mitt i en inspelning kastas det halva varvet
   cancel() {
-    for (let i = 0; i < 4; i++) if (this.tr[i].rec) { this.tr[i] = this.blank(); this.port.postMessage({ cancelled: i }); }
+    for (let i = 0; i < this.tr.length; i++) if (this.tr[i].rec) { this.tr[i] = this.blank(); this.port.postMessage({ cancelled: i }); }
   }
   process(inputs, outputs) {
     const o = outputs[0], n = o[0].length;
     const start = this.start;
     if (start === null) return true;
-    const oL = o[0], oR = o[1] || o[0];
-    for (let j = 0; j < 4; j++) {
+    const oL = o[0], oR = o[1] || o[0], M = this.tr.length;
+    for (let j = 0; j < M; j++) {
       const t = this.tr[j];
       if (t.rec) this.write(t, j, inputs[0], inputs[1], n);
     }
     const from = Math.max(0, Math.ceil(start - currentFrame));
-    for (let j = 0; j < 4; j++) {
-      const t = this.tr[j];
+    for (let j = 0; j < M; j++) {
+      const t = this.tr[j], w = t.old;
+      if (w) {
+        let k = (currentFrame + from - start) % w.len;
+        for (let i = from; i < n && w.g > 0; i++) {
+          const q = Math.min(w.L.length - 1, (k + 1e-6) | 0); w.g -= 1 / 256; if (w.g < 0) w.g = 0;
+          oL[i] += w.L[q] * w.g; if (oR !== oL) oR[i] += w.R[q] * w.g;
+          k += 1; if (k >= w.len - 1e-6) k -= w.len;
+        }
+        if (w.g <= 0) t.old = null;
+      }
       if (!t.len) continue;
       const { L, R, hL, hR, len } = t, open = t.n ? t.at + t.n : 0;   // spelas först när varvet är klart
       const first = Math.max(from, open - currentFrame);
@@ -821,12 +858,50 @@ class TapProcessor extends AudioWorkletProcessor {
     if (this.on && this.stereo) {
       const a = inputs[0][0] ? inputs[0][0].slice() : new Float32Array(128), b = inputs[0][1] ? inputs[0][1].slice() : a.slice();
       const c = inputs[1] && inputs[1][0] ? inputs[1][0].slice() : new Float32Array(128);   // rösten utan effekter
-      this.port.postMessage([a, b, c], [a.buffer, b.buffer, c.buffer]);
+      this.port.postMessage([a, b, c, currentFrame], [a.buffer, b.buffer, c.buffer]);
     } else if (this.on && inputs[0][0]) { const c = inputs[0][0].slice(); this.port.postMessage(c, [c.buffer]); }
     return true;
   }
 }
 
+/* in0: beat, loopar och ackord. in1: inspelad sång. in2: live-rösten, bara som signal. Sänker in0 upp till 3 dB under sång. */
+class GlueProcessor extends AudioWorkletProcessor {
+  constructor() { super(); this.e = 0; this.g = 1; }
+  process([bed, clips, voice], [out]) {
+    const n = out[0].length, cl = clips[0], cr = clips[1] || cl, v = voice[0], bl = bed[0], br = bed[1] || bl;
+    let { e, g } = this;
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(cl ? Math.max(Math.abs(cl[i]), Math.abs(cr[i])) : 0, v ? Math.abs(v[i]) : 0);
+      e += (a - e) * (a > e ? 0.01 : 0.0001);
+      const to = 1 - 0.3 * Math.min(1, e / 0.15); g += (to - g) * 0.0015;
+      out[0][i] = (bl ? bl[i] * g : 0) + (cl ? cl[i] : 0); if (out[1]) out[1][i] = (br ? br[i] * g : 0) + (cr ? cr[i] : 0);
+    }
+    this.e = flush(e); this.g = g;
+    return true;
+  }
+}
+/* Långsam hand på volymen: svaga partier upp, starka ner. Står still när det är tyst. */
+class FinishProcessor extends AudioWorkletProcessor {
+  constructor() { super(); this.reset(); this.port.onmessage = () => this.reset(); }
+  reset() { this.p = 0; this.g = 1; this.t = 0; }
+  process([inp], [out]) {
+    const n = out[0].length, l = inp[0], r = inp[1] || l;
+    if (!l) return true;
+    let s = 0; for (let i = 0; i < n; i++) s += l[i] * l[i] + r[i] * r[i];
+    s /= 2 * n; const dt = n / sampleRate;
+    if (s > 1e-5) {
+      this.t += dt; this.p += (s - this.p) * Math.min(1, dt / Math.min(0.8, 0.05 + this.t));
+      const to = clamp(0.17 / Math.sqrt(this.p), 0.6, 2.4), k = Math.min(1, dt / (this.t < 1.5 ? 0.35 : 2.5));
+      this.gn = this.g + (to - this.g) * k;
+    } else this.gn = this.g;
+    for (let i = 0; i < n; i++) { const g = this.g + (this.gn - this.g) * i / n; out[0][i] = l[i] * g; if (out[1]) out[1][i] = r[i] * g; }
+    this.g = this.gn;
+    return true;
+  }
+}
+
+registerProcessor('glue', GlueProcessor);
+registerProcessor('finish', FinishProcessor);
 registerProcessor('voice', VoiceProcessor);
 registerProcessor('perf', PerfProcessor);
 registerProcessor('looper', LooperProcessor);

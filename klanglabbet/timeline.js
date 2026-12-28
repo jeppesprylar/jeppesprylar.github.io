@@ -258,7 +258,7 @@ export function makeTimeline({ canvas: cv, srcs, S, E, queue, say, tapClip, cloc
 
   show(false);
   return {
-    addPlaying, draw, select, check, copy, remove, split, selected: () => (block(sel) ? sel : null),
+    show(at) { sel = null; show(true); z = Math.min(z, Math.max(6, W / 34)); scroll(at - 1); queue(); }, addPlaying, draw, select, check, copy, remove, split, selected: () => (block(sel) ? sel : null),
     update() {
       dirty = true;
       keys.forEach(({ el, sm }, i) => {

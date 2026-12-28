@@ -1,7 +1,7 @@
 /* Klanglabbet – gränssnittet. Allt ljud sköts av engine.js. */
-import { E } from './engine.js?v=3';
+import { E } from './engine.js?v=8';
 import { STYLES } from './sampler.js';
-import { makeTimeline } from './timeline.js';
+import { makeTimeline } from './timeline.js?v=8';
 import { paintSheet } from './paint.js';
 import { h, setText, clamp, gesture, holdKey, fxTile, knob, sheet, sheetOpen } from './controls.js';
 
@@ -11,14 +11,14 @@ const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const SCALES = { minor: [0, 2, 3, 5, 7, 8, 10], major: [0, 2, 4, 5, 7, 9, 11], all: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] };
 const MODES = [['minor', 'Moll'], ['major', 'Dur'], ['all', 'Alla']];
 const FX = [
-  ['harm', 'KÖR', ['Oktaver', 'Ters', 'Ackord', 'Stor kör']],
+  ['harm', 'KÖR', ['Oktaver', 'Ters', 'Ackord', 'Folkhop']],
   ['robot', 'ROBOT', ['Följer', 'Ackord', 'Maskin']],
   ['body', 'KROPP', ['Monster', 'Mörk', 'Ljus', 'Alien']],
   ['dirt', 'SMUTS', ['Varm', 'Radio', 'Krossad']],
   ['sway', 'SVAJ', ['Bred', 'Jet', 'Band', 'Snurr']],
   ['pump', 'HACK', ['Pump', '1/8', '1/16', 'Galopp']],
-  ['echo', 'EKO', ['1/16', '1/8', '1/8 punkt', '1/4']],
-  ['space', 'RYMD', ['Rum', 'Hall', 'Katedral', 'Skimmer']],
+  ['echo', 'EKO', ['Slap', 'Takt', 'Pingpong', 'Dub']],
+  ['space', 'RYMD', ['Rum', 'Plåt', 'Hall', 'Skimmer']],
 ];
 const PADFX = [
   ['tone', 'TON', ['Hel', 'Kort', 'Klipp']],
@@ -30,14 +30,18 @@ const THROWS = [['echo', 'EKOKAST'], ['stutter', 'STUTTER'], ['tape', 'BANDSTOPP
 
 /* Färdiga ljud: bara utgångslägen för TUNE och rutorna. id: [mängd, steg] */
 const SOUNDS = [
-  ['T-Pain', 0.86, { harm: [0.32, 1], sway: [0.5, 0], echo: [0.32, 1], space: [0.3, 1], dirt: [0.2, 0] }],
-  ['Ultra', 1, { harm: [0.75, 3], sway: [0.85, 0], echo: [0.42, 1], space: [0.5, 3], dirt: [0.35, 0] }],
-  ['Midnatt', 0.8, { body: [0.6, 1], dirt: [0.45, 0], sway: [0.6, 2], echo: [0.55, 2], space: [0.75, 1] }],
-  ['Vocoder', 1, { robot: [1, 1], sway: [0.7, 0], echo: [0.3, 0], space: [0.35, 1] }],
-  ['Demon', 0.55, { body: [1, 0], harm: [0.85, 0], dirt: [0.6, 2], space: [0.7, 2] }],
-  ['Sönder', 1, { dirt: [1, 2], pump: [0.9, 2], sway: [0.9, 2], echo: [0.6, 0] }],
-  ['Katedral', 0.62, { harm: [1, 3], echo: [0.4, 3], space: [1, 3], sway: [0.5, 0] }],
-  ['Rave', 1, { harm: [0.6, 2], body: [0.7, 2], pump: [1, 0], sway: [0.8, 1], echo: [0.65, 2], space: [0.55, 1] }],
+  ['T-Pain', 0.86, { harm: [0.28, 1], sway: [0.4, 0], dirt: [0.18, 0], space: [0.16, 1] }],
+  ['Ultra', 1, { harm: [0.7, 3], sway: [0.6, 0], dirt: [0.35, 0], space: [0.22, 3] }],
+  ['Midnatt', 0.72, { body: [0.55, 1], dirt: [0.4, 0], sway: [0.5, 2], echo: [0.38, 2], space: [0.25, 2] }],
+  ['Vocoder', 1, { robot: [1, 1], sway: [0.5, 0], space: [0.14, 1] }],
+  ['Maskin', 0.9, { robot: [1, 2], dirt: [0.4, 1], pump: [0.75, 2] }],
+  ['Demon', 0.55, { body: [1, 0], dirt: [0.5, 2], space: [0.4, 0] }],
+  ['Sönder', 1, { dirt: [1, 2], pump: [0.9, 3], sway: [0.9, 2] }],
+  ['Folkhop', 0.6, { harm: [1, 3], space: [0.5, 0] }],
+  ['Katedral', 0.62, { harm: [0.55, 0], space: [0.75, 3] }],
+  ['Rave', 1, { body: [0.65, 2], harm: [0.45, 2], pump: [1, 0], sway: [0.7, 1] }],
+  ['Radio', 0.45, { dirt: [0.85, 1], echo: [0.4, 0] }],
+  ['Dub', 0.7, { sway: [0.35, 0], echo: [0.62, 3] }],
   ['Ren', 0, {}],
 ].map(([name, tune, fx]) => ({ name, tune, fx }));
 
@@ -48,6 +52,7 @@ try { Object.assign(ui, JSON.parse(localStorage.getItem(STORE)) || {}); } catch 
 if (!Array.isArray(ui.own)) ui.own = [];
 ui.sel = clamp(ui.sel | 0, 0, 11);
 ui.clip = clamp(ui.clip | 0, 0, 7);
+if (ui.v !== 2) { ui.v = 2; for (const s of ui.own) if (s?.fx?.space) s.fx.space[1] = [0, 2, 2, 3][s.fx.space[1]] ?? 0; }   // rummen bytte plats
 let saveT = 0;
 const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify({ ...ui, fresh: false })); } catch { /* fullt */ } }, 200); };
 
@@ -66,7 +71,7 @@ $('device').addEventListener('mousedown', (e) => { if (e.target.closest('button,
 $('device').addEventListener('touchmove', (e) => { if (!e.target.closest('.key,.tabs,.soft,.msg,.seg')) e.preventDefault(); }, { passive: false });
 /* Svep från skärmkanten ska inte kasta looparna: första bakåt stannar kvar här. */
 addEventListener('click', (e) => { if (!e.target.closest?.('.back') && !history.state?.kl) history.pushState({ kl: 1 }, ''); }, true);
-addEventListener('popstate', () => say('Gå bakåt en gång till för att lämna. Loopar sparas inte.', null, 5000));
+addEventListener('popstate', () => say('Gå bakåt en gång till för att lämna. Allt är sparat.', null, 4000));
 /* Knappar som ska svara även när ett annat finger håller något. */
 const press2 = (el, fn) => gesture(el, { axes: [], tap: fn });
 
@@ -123,7 +128,7 @@ $('rnd').onclick = () => {
   const pick = [...FX].sort(() => Math.random() - 0.5).slice(0, 2 + Math.floor(Math.random() * 3));
   const fx = {};
   for (const [id, , types] of pick) fx[id] = [0.4 + Math.random() * 0.6, Math.floor(Math.random() * types.length)];
-  if (!fx.echo && !fx.space) fx.space = [0.35, 1];
+  if (fx.echo) fx.echo[0] = 0.2 + Math.random() * 0.35; if (fx.space) fx.space[0] = 0.15 + Math.random() * 0.4;   // de andra ska höras också
   applySound({ name: 'Slumpat', tune: Math.random() < 0.45 ? 1 : 0.6 + Math.random() * 0.28, fx });
 };
 $('save').onclick = () => sheet('Spara ljudet', (close) => {
@@ -309,17 +314,18 @@ $('live').onclick = () => {
 };
 
 /* ---------- Loop ---------- */
+let dubbing = false;                                        // väntar på vilket spår man vill lägga på
 const LOOPTXT = { empty: 'Spela in', armed: 'Gör dig redo', rec: 'Spelar in', play: 'Loopar', mute: 'Tyst' };
 const tracks = [0, 1, 2, 3].map((i) => {
   const face = (c) => { const em = h('em'); return { em, el: h('span', { class: 'in ' + c, 'aria-hidden': 'true' }, h('b', {}, String(i + 1)), em) }; };
   const a = face('base'), b = face('inv');
   const el = h('button', { class: 'track', type: 'button' }, a.el, b.el, h('span', { class: 'vol' }, h('i')), h('span', { class: 'wipe' }));
   let v0 = 1;
-  const clear = () => { if (S.loops[i].state === 'empty') return; E.loopClear(i); say(`Spår ${i + 1} är tömt.`); queue(); };
+  const clear = () => { if (S.loops[i].state === 'empty') return; E.loopClear(i); say(`Spår ${i + 1} är tömt.`, ['ÅNGRA', () => { E.loopUndo(); queue(); }]); queue(); };
   gesture(el, {
     axes: ['y'], canHold: () => S.loops[i].state !== 'empty', holdMs: 750, hold: clear,
     down: () => { v0 = S.loops[i].vol; },
-    tap: () => attempt(async () => { await E.loopTap(i); queue(); }),
+    tap: () => attempt(async () => { if (dubbing && filled(i)) { dubbing = false; await E.loopDub(i); } else { dubbing = false; await E.loopTap(i); } queue(); }),
     move: (_, __, dy) => { E.loopVol(i, clamp(v0 - dy / 130, 0, 1.2)); showVol(`SPÅR ${i + 1}`, 'Volym', S.loops[i].vol, 1.2); queue(); },
     end: (m) => m && hide(),
   });
@@ -330,15 +336,51 @@ const tracks = [0, 1, 2, 3].map((i) => {
   return { el, a, b };
 });
 $('tracks').append(...tracks.map((t) => t.el));
+const filled = (i) => ['play', 'mute'].includes(S.loops[i].state);
+press2($('dub'), () => {
+  const has = [0, 1, 2, 3].filter(filled);
+  if (dubbing) { dubbing = false; $('msg').classList.remove('show'); queue(); return; }
+  if (S.loops.some((l) => l.dub)) { say('Vänta tills varvet är klart.'); return; }
+  if (!has.length) { say('Spela in en loop först, sen kan du lägga på mer.'); return; }
+  if (has.length === 1) { attempt(() => E.loopDub(has[0])).then(queue); say(`Lägger på spår ${has[0] + 1}. Spela eller sjung ett varv till.`); return; }
+  dubbing = true; say('Tryck på spåret du vill lägga på.', null, 6000); queue();
+});
+press2($('fix'), () => attempt(async () => { const on = !S.snapHand; await E.setSnapHand(on); say(on ? 'Ackord, melodi och pads dras till takten. Rösten rörs inte.' : 'Det du spelar behålls som du spelade det.'); queue(); }));
+press2($('lundo'), () => {
+  const r = E.loopUndo(); if (!r) { say('Det finns inget att ångra.'); return; }
+  say(r.stopped ? 'Inspelningen är avbruten.' : r.back ? `Spår ${r.i + 1} är som innan.` : `Senaste loopen på spår ${r.i + 1} är borta.`, r.stopped ? null : ['GÖR OM', () => { E.loopRedo(); queue(); }]); queue();
+});
+press2($('beat'), () => { E.setBeatOff(!S.beatOff); queue(); });
+press2($('inst'), () => { ui.inst = ui.inst === 'lead' ? 'chord' : 'lead'; persist(); queue(); if (ui.inst === 'lead' && !ui.leadTip) { ui.leadTip = true; persist(); say('Dra fingret över remsan. Alla toner passar tonarten.', null, 5000); } });
 const barBtns = [1, 2, 4].map((n) => h('button', { type: 'button' }, String(n), h('small', {}, n === 1 ? 'takt' : 'takter')));
 barBtns.forEach((b, i) => press2(b, () => { E.setLoopBars([1, 2, 4][i]); queue(); }));
 $('bars').append(...barBtns);
 const chordTiles = [['sound', 'LJUD', ['Sväv', 'Orgel', 'Pluck', 'Synt']], ['space', 'RYMD', ['Eko', 'Hall', 'Pump']]].map(([id, l, types]) => fxTile({
   label: l, types, get: () => S.chord[id], set: (p) => { E.setChordFx(id, p); queue(); }, show: (i) => show({ kind: 'xy', ...i }), hide,
 }));
-$('chordfx').append(...chordTiles.map((t) => t.el));
+const leadTile = fxTile({ label: 'LJUD', types: ['Synt', 'Flöjt', 'Plock', 'Fuzz'], get: () => S.chord.lead, set: (p) => { E.setChordFx('lead', { ...p, on: true }); queue(); }, show: (i) => show({ kind: 'xy', ...i }), hide });
+chordTiles.push(leadTile);
+$('chordfx').append(chordTiles[0].el, leadTile.el, chordTiles[1].el);
 const chords = Array.from({ length: 6 }, (_, i) => { const el = h('button', { class: 'chord', type: 'button' }); holdKey(el, () => E.chordOn(i), () => E.chordOff(i)); return el; });
 $('chords').append(...chords);
+/* Två remsor att dra fingret över. Flera fingrar går bra, sista fingret på varje remsa bestämmer tonen. */
+const strips = [['MELODI', 0], ['BAS', 1]].map(([label, row]) => {
+  const keys = Array.from({ length: 8 }, () => h('button', { class: 'nkey', type: 'button' }, h('span')));
+  const el = h('div', { class: 'strip8', role: 'group', 'aria-label': label }, h('i', { 'aria-hidden': 'true' }, label), keys);
+  const down = new Map(); let lit = -1;
+  const mark = (k) => { if (k === lit) return; keys[lit]?.classList.remove('lit'); keys[k]?.classList.add('lit'); lit = k; };
+  const at = (e) => { const r = el.getBoundingClientRect(); return clamp(Math.floor((e.clientX - r.left) / r.width * 8), 0, 7); };
+  const off = (e) => { if (!down.delete(e.pointerId)) return; const rest = [...down.values()].at(-1); if (rest === undefined) { E.noteOff(row); mark(-1); } else { E.noteTo(row, rest); mark(rest); } };
+  el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button) return; try { el.setPointerCapture(e.pointerId); } catch { /* äldre */ } const k = at(e); down.set(e.pointerId, k); if (down.size > 1) E.noteTo(row, k); else E.noteOn(row, k); mark(k); });
+  el.addEventListener('pointermove', (e) => { if (!down.has(e.pointerId)) return; const k = at(e); if (down.get(e.pointerId) === k) return; down.set(e.pointerId, k); E.noteTo(row, k); mark(k); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, off);
+  keys.forEach((b, k) => {
+    b.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { E.noteOn(row, k); mark(k); } if (e.key === ' ' || e.key === 'Enter') e.preventDefault(); });
+    for (const ev of ['keyup', 'blur']) b.addEventListener(ev, () => { if (lit === k && !down.size) { E.noteOff(row); mark(-1); } });
+  });
+  return { el, keys, label };
+});
+$('strips').append(...strips.map((s) => s.el));
 
 /* ---------- Byt ljud på en inspelning ---------- */
 const sndKey = (s) => JSON.stringify([+(+s.tune).toFixed(2), FX.map(([id]) => (s.fx[id] ? [+(+s.fx[id][0]).toFixed(2), s.fx[id][1]] : 0))]);
@@ -536,7 +578,7 @@ $('bpm').onclick = () => sheet('Tempo', () => {
 
 let levelTiles = [];
 $('mix').onclick = () => sheet('Nivåer', () => {
-  levelTiles = [['voice', 'RÖST'], ['beat', 'BEAT'], ['loops', 'LOOPAR'], ['chords', 'ACKORD']].map(([id, l]) => {
+  levelTiles = [['voice', 'RÖST'], ['beat', 'BEAT'], ['loops', 'LOOPAR'], ['chords', 'TONER']].map(([id, l]) => {
     const t = fxTile({
       label: l, types: [''], sub: () => Math.round(S.levels[id] * 100) + ' %', get: () => ({ on: S.levels[id] > 0.005, amt: S.levels[id] / 1.5, type: 0 }), wake: 1 / 1.5, text: (v) => Math.round(v * 150) + ' %',
       set: (p) => { if (p.on === false) E.setLevel(id, 0); else if (p.amt !== undefined) E.setLevel(id, p.amt * 1.5); up(); },
@@ -557,6 +599,36 @@ async function saveSong() {
   if (t?.blob) takeSheet(t, 'Låten är klar');
 }
 
+/* ---------- Låtlistan ---------- */
+$('songs').onclick = () => sheet('Dina låtar', (close) => {
+  const box = h('div', { class: 'sbody', style: 'padding:0;margin:0' }), note = h('p', { role: 'status' }, 'Allt sparas av sig självt på den här telefonen.');
+  let busy = false;
+  const run = (text, fn, after) => async () => {
+    if (busy) return; busy = true; const was = note.textContent; note.textContent = text;
+    const ok = await attempt(fn); busy = false; note.textContent = was;
+    if (ok) { ui.sound = soundName(current()); if (ui.sound === 'Eget') ui.sound = null; ui.dirty = false; persist(); line.check(); queue(); after?.(); } else if (ok === false) note.textContent = 'Det gick inte. Inget är ändrat.';
+  };
+  const many = (n, a, b) => (n ? `${n} ${n > 1 ? b : a}` : '');
+  const fill = () => {
+    const { cur, list } = E.songs(), me = list.find((s) => s.id === cur); if (!me) { box.replaceChildren(h('p', {}, 'Låtarna läses in.')); return; }
+    const inp = h('input', { class: 'name-in', type: 'text', maxlength: '28', value: me.name, 'aria-label': 'Låtens namn', autocomplete: 'off', enterkeyhint: 'done' });
+    inp.addEventListener('change', () => { if (!E.songName(cur, inp.value)) inp.value = me.name; queue(); });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
+    const info = (s) => [`${s.bpm} bpm`, many(s.loops, 'loop', 'loopar'), many(s.clips, 'sång', 'sånger'), s.secs ? clock(s.secs) : ''].filter(Boolean).join(', ');
+    const others = list.filter((s) => s.id !== cur).sort((a, b) => b.at - a.at);
+    box.replaceChildren(
+      h('h3', {}, 'Öppen nu'), inp, h('p', { class: 'dimt' }, info(me)),
+      h('div', { class: 'g2' },
+        h('button', { class: 'key sig', type: 'button', onclick: run('Gör en ny låt …', () => E.songNew(), () => { close(); say('Ny låt. Dina pads och ditt röstljud är kvar.'); }) }, 'Ny låt'),
+        h('button', { class: 'key', type: 'button', onclick: run('Kopierar …', () => E.songCopyAll(), () => { close(); say('Du är i kopian nu. Originalet ligger kvar.'); }) }, 'Gör en kopia')),
+      ...(others.length ? [h('h3', {}, 'Andra låtar'), ...others.map((s) => h('div', { class: 'own songrow' },
+        h('button', { class: 'key', type: 'button', onclick: run('Öppnar …', () => E.songOpen(s.id), () => { close(); say(`"${s.name}" är öppen.`); }) }, h('span', {}, s.name, h('small', {}, info(s)))),
+        sure(h('button', { class: 'key', type: 'button', 'aria-label': `Ta bort ${s.name}` }), '×', '?', () => { attempt(() => E.songRemove(s.id)).then(fill); }),
+      ))] : []));
+  };
+  fill(); return [box, note];
+});
+
 /* ---------- Flikar ---------- */
 const tabBtns = [...document.querySelectorAll('[data-t]')];
 function setTab(t, focus) {
@@ -571,6 +643,20 @@ tabBtns.forEach((b, i) => {
   press2(b, () => setTab(b.dataset.t));
   b.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); setTab(tabBtns[(i + d + tabBtns.length) % tabBtns.length].dataset.t, true); } };
 });
+
+/* Spelar in hur man slår av och på looparna. Blir block i LÅT. */
+async function liveSong() {
+  if (S.arr) { E.arrStop(); return; }
+  if (S.recording) { say('Avsluta REC först.'); return; }
+  if (!S.loops.some((_, i) => filled(i)) && S.pattern.every((r) => r.every((v) => !v))) { say('Spela in en loop eller gör ett beat först.'); return; }
+  if (await attempt(() => E.arrStart())) say('Slå av och på loopar och beat, spela och sjung. Tryck KLAR när låten är slut.', null, 7000);
+  queue();
+}
+E.on('arrDone', ({ n, at, bars }) => {
+  queue(); if (!n) { say('Inget hann spelas in.'); return; }
+  setTimeout(() => { if (S.playing) E.stop(); setTab('arr'); line.show(at); say(`${bars} ${bars > 1 ? 'takter' : 'takt'} ligger i låten.`, ['ÅNGRA', () => { E.songUndo(); line.check(); queue(); }], 8000); }, 0);
+});
+E.on('songSwap', () => { dubbing = false; line.check(); queue(); });
 
 /* Skärmknappar under LCD-innehållet */
 let soft = {};
@@ -590,11 +676,11 @@ function softKeys() {
       h('span', { class: 'gap' }),
       (soft.clear = sure(h('button', { type: 'button' }), 'TÖM PAD', 'SÄKER?', () => { E.clearPad(ui.sel); say(`Pad ${ui.sel + 1} har sitt inbyggda ljud igen.`, ['ÅNGRA', () => { E.undoPads(); queue(); }]); queue(); })),
     ],
-    loop: () => [b('mic', 'SLÅ PÅ MICK', () => (micChosen ? startMic(micChosen) : micSheet())),
+    loop: () => [b('live', '', liveSong), b('mic', 'SLÅ PÅ MICK', () => (micChosen ? startMic(micChosen) : micSheet())),
       b('song', 'LÄGG I LÅT', () => attempt(async () => {
         const n = await line.addPlaying(); if (!n) { say('Spela in en loop först.'); return; }
         if (S.playing) E.stop(); setTab('arr'); say(`${n > 1 ? `${n} loopar ligger` : 'Loopen ligger'} i låten. Dra i högra kanten för fler varv.`, ['ÅNGRA', () => { E.songUndo(); line.check(); queue(); }], 6000);
-      })), h('span', { class: 'gap' }), (soft.all = sure(h('button', { type: 'button' }), 'TÖM ALLA', 'SÄKER?', () => { [0, 1, 2, 3].forEach((i) => E.loopClear(i)); queue(); }))],
+      })), h('span', { class: 'gap' }), (soft.all = sure(h('button', { type: 'button' }), 'TÖM ALLA', 'SÄKER?', () => { [0, 1, 2, 3].forEach((i) => E.loopClear(i)); queue(); say('Alla loopar är borta.', ['ÅNGRA', () => { for (let k = 0; k < 4; k++) if (S.canUndo) E.loopUndo(); queue(); }]); }))],
   };
   $('soft').replaceChildren(...sets[ui.tab]());
 }
@@ -605,6 +691,7 @@ function queue() { dirty = true; if (!queued) { queued = true; requestAnimationF
 function press(el, on) { el.setAttribute('aria-pressed', String(!!on)); }
 function render() {
   queued = false; dirty = true;
+  setText($('songT'), S.title || 'Låt 1'); $('songs').setAttribute('aria-label', `Låt: ${S.title || 'Låt 1'}. Visa alla låtar`);
   setText($('bpm').firstChild, String(Math.round(S.bpm)));
   $('bpm').setAttribute('aria-label', `Tempo ${Math.round(S.bpm)} slag i minuten`);
   press($('play'), S.playing); setText($('play').lastElementChild, S.playing ? 'STOPP' : 'SPELA');
@@ -662,16 +749,21 @@ function render() {
     setText(soft.mode, S.mic === 'off' ? 'SLÅ PÅ MICK' : MIC[S.mic] + ' ▾'); soft.mode.hidden = r >= 0; soft.fx.hidden = soft.paint.hidden = r >= 0 || !['ready', 'play'].includes(S.clips[ui.clip].state); soft.hush.hidden = !S.clips.some((c) => c.state === 'play');
   } else {
     tracks.forEach((t, i) => {
-      const l = S.loops[i], txt = LOOPTXT[l.state]; t.el.dataset.s = l.state; setText(t.a.em, txt); setText(t.b.em, txt);
+      const l = S.loops[i], txt = l.dub ? { armed: 'Gör dig redo', rec: 'Lägger på', mix: 'Lägger på' }[l.dub] : dubbing && filled(i) ? 'Lägg på här' : LOOPTXT[l.state]; t.el.dataset.s = l.dub ? (l.dub === 'armed' ? 'armed' : 'rec') : dubbing && filled(i) ? 'armed' : l.state; setText(t.a.em, txt); setText(t.b.em, txt);
       t.el.style.setProperty('--v', clamp(l.vol / 1.2)); t.el.setAttribute('aria-label', `Spår ${i + 1}: ${txt}. Håll inne för att tömma.`);
     });
     barBtns.forEach((b, i) => press(b, S.loopBars === [1, 2, 4][i]));
     chordTiles.forEach((t) => t.update());
+    const lead = ui.inst === 'lead', nn = E.noteNames();
+    $('chords').hidden = lead; $('strips').hidden = !lead; chordTiles[0].el.hidden = lead; leadTile.el.hidden = !lead; setText($('inst'), lead ? 'ACKORD' : 'MELODI');
+    strips.forEach((s) => s.keys.forEach((k, i) => { setText(k.firstChild, nn[i]); k.setAttribute('aria-label', `${s.label} ${nn[i]}`); }));
+    press($('dub'), dubbing || S.loops.some((l) => l.dub)); press($('fix'), S.snapHand); press($('beat'), !S.beatOff); $('lundo').disabled = !S.canUndo && !S.loops.some((l) => l.state === 'armed' || l.state === 'rec' || l.dub);
     const names = E.chordNames(); chords.forEach((c, i) => { setText(c, names[i] || ''); c.setAttribute('aria-label', `Ackord ${names[i]}, håll inne`); });
     const empty = S.loops.every((l) => l.state === 'empty');
-    setText($('lcdL'), 'LOOP'); setText($('lcdM'), S.mic === 'off' ? 'Micken är av' : ''); setText($('lcdR'), keyName);
+    setText($('lcdL'), S.arr ? 'SPELAR IN LÅTEN' : 'LOOP'); setText($('lcdM'), S.arr ? '' : S.mic === 'off' ? 'Micken är av' : '');
+    setText(soft.live, S.arr ? 'KLAR' : 'SPELA IN LÅT'); press(soft.live, S.arr); setText($('lcdR'), keyName);
     setText($('tip'), empty ? S.mic === 'off' ? 'Slå på micken och sjung, eller tryck på spår 1 och spela ackord.' : 'Tryck på spår 1 och sjung. Det loopar av sig självt.' : '');
-    if (soft.all) soft.all.hidden = empty; if (soft.song) soft.song.hidden = !S.loops.some((l) => l.state === 'play' || l.state === 'mute'); if (soft.mic) soft.mic.hidden = S.mic !== 'off';
+    if (soft.all) soft.all.hidden = empty || S.arr; if (soft.song) soft.song.hidden = S.arr || !S.loops.some((l) => l.state === 'play' || l.state === 'mute'); if (soft.mic) soft.mic.hidden = S.mic !== 'off' || S.arr || !empty;
   }
   $('soft').hidden = ui.tab === 'pads' && !!sampling;
   $('note').style.display = ui.tab === 'voice' && S.mic !== 'off' ? 'flex' : 'none';
@@ -877,7 +969,7 @@ E.on('change', queue);
 E.on('pad', (i) => pads[typeof i === 'object' ? i.i : i]?.flash());
 E.on('sampleLevel', (v) => { sampleLevel = v; });
 E.on('sampleEnd', finishSample);
-E.on('loopSilent', (i) => say(`Spår ${i + 1} blev tyst. Slå på micken eller spela ackord.`, ['TÖM', () => { E.loopClear(i); queue(); }], 7000));
+E.on('loopSilent', ({ i, dub }) => (dub ? say('Det kom inget ljud, så inget lades på.') : say(`Spår ${i + 1} blev tyst. Slå på micken eller spela ackord.`, ['TÖM', () => { E.loopClear(i); queue(); }], 7000)));
 E.on('loopHand', ({ i, mic }) => say(`Spår ${i + 1}: ${mic ? 'micken kom också med.' : 'bara det du spelade kom med, inte micken.'}`, [mic ? 'TA BORT MICKEN' : 'TA MED MICKEN', () => E.loopMic(i, !mic)], 6000));
 let bleedTold = false;
 E.on('loopBleed', () => { if (!bleedTold) say('Micken hörde även det som spelades i högtalaren. Med hörlurar kommer bara rösten med.', null, 7000); bleedTold = true; });
