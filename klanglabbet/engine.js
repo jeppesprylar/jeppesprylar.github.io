@@ -465,18 +465,19 @@ function micError(e) {
   return fail('mic', 'Mikrofonen gick inte att starta. Försök igen.');
 }
 
-/* Åker hörlurarna ur ska rösten aldrig hamna i högtalaren */
+/* Åker hörlurarna ur stängs micken av: annars hamnar rösten i högtalaren, och högtalaren i looparna */
 let devices = null;
 const deviceIds = async () => {
   try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind !== 'videoinput').map((d) => d.kind + d.deviceId); } catch { return null; }
 };
-navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
+async function checkDevices() {
   const d = await deviceIds(), gone = devices && d && devices.some((x) => !d.includes(x));
   devices = d;
   if (!gone || S.mic !== 'live') return;
-  monitor(false); S.mic = 'silent'; changed(false);
-  fail('unplugged', 'En ljudenhet kopplades ur. Rösten är tyst i högtalaren nu.');
-});
+  monitor(false); micOff();
+  fail('unplugged', 'Hörlurarna drogs ur, så micken stängdes av. Tryck MICK för att slå på den igen.');
+}
+navigator.mediaDevices?.addEventListener?.('devicechange', checkDevices);
 
 /* Flera kan behöva micken samtidigt (sång, sampling, tonartssökning) */
 async function openMic(user) {
@@ -908,8 +909,8 @@ function sendRec() {
    Spelar man något för hand under inspelningen får därför bara det vara med i loopen. */
 function handPlayed() {
   const r = recQ[0], f = frameNow();
-  if (!r || !r.sent || r.hand || S.mic !== 'silent' || f < r.at - T.spb / 2 || f > r.at + r.len) return;
-  r.hand = true; N.looper.port.postMessage({ type: 'only', i: r.i, v: true });
+  if (!r || !r.sent || r.hand || (S.mic !== 'silent' && S.mic !== 'live') || f < r.at - T.spb / 2 || f > r.at + r.len) return;
+  r.hand = S.mic; if (S.mic === 'silent') N.looper.port.postMessage({ type: 'only', i: r.i, v: true });
 }
 function loopMic(i, on) {
   if (!isLoop(i) || !ready) return;
@@ -919,7 +920,7 @@ function recDone(i) {
   const k = recQ.findIndex((r) => r.i === i && r.sent);
   if (k < 0) return;
   const [r] = recQ.splice(k, 1);
-  if (r.hand) emit('loopHand', i);
+  if (r.hand) emit('loopHand', { i, mic: r.hand === 'live' });
   else if (S.mic === 'silent' && (!patternEmpty() || S.loops.some((l, j) => j !== i && l.state === 'play'))) emit('loopBleed', i);
   if (S.loops[i].state === 'rec' || S.loops[i].state === 'armed') { S.loops[i].state = 'play'; changed(false); }
   sendRec();
@@ -929,6 +930,7 @@ const loopGain = (i) => ready && N.looper.port.postMessage({ type: 'gain', i, v:
 async function loopTap(i) {
   if (!isLoop(i) || !(await init()) || S.sampling) return;
   if (S.song.on) stop();                                     // looparna har sin egen klocka
+  if (S.mic === 'live') await checkDevices();                // alla telefoner säger inte till när sladden dras ur
   const L = S.loops[i];
   if (L.state === 'armed') return loopClear(i);
   if (L.state === 'rec') return;
