@@ -354,7 +354,7 @@ function init() {
   const woke = ctx.resume().catch(() => {});
   initPromise = (async () => {
     try {
-      await ctx.audioWorklet.addModule(new URL('./dsp.js?v=8', import.meta.url).href);
+      await ctx.audioWorklet.addModule(new URL('./dsp.js?v=9', import.meta.url).href);
       build();
       kit();                                                 // synta trummorna nu, inte mitt i första slaget
     } catch (e) {
@@ -1339,7 +1339,7 @@ async function renderSound(c, snd) {
   const from = loop ? Math.max(1, Math.ceil(2.5 / loop)) * loop : pre + lead;
   const len = loop ? loop + 0.03 : secs - pre + tail;
   const off = new OC(2, Math.ceil((from + len) * sr) + 256, sr);
-  await off.audioWorklet.addModule(new URL('./dsp.js?v=8', import.meta.url).href);
+  await off.audioWorklet.addModule(new URL('./dsp.js?v=9', import.meta.url).href);
   const live = ctx; ctx = off;                           // byggstenarna nedan skapar noder i ctx
   try {
     const pres = filter('peaking', 3200, 0.8, off.destination); pres.gain.value = 4;
@@ -2355,11 +2355,12 @@ export const E = {
   padHit,
   setPad(i, patch) { if (!isPad(i) || !patch) return; padTouched[i] = true; mergePad(S.pads[i], patch); savePad(i); changed(); },
   setPadFx(i, id, patch) { if (!isPad(i) || !S.pads[i].fx[id]) return; mergeFx(S.pads[i].fx[id], patch, 2); savePad(i); changed(); },
-  clearPad(i) {
-    if (!isPad(i)) return;
-    undoState = snapshot(); padTouched[i] = true; userData[i] = null;
-    Object.assign(S.pads[i], newPad(i));
-    dbPut(i); changed();
+  /* Tillbaka till inbyggt ljud, volym och klipp, utan effekter. Beatet rörs inte. */
+  resetPads(list) {
+    list = list.filter(isPad); if (!list.length) return;
+    undoState = snapshot();
+    for (const i of list) { padTouched[i] = true; userData[i] = null; Object.assign(S.pads[i], newPad(i)); dbPut(i); }
+    changed();
   },
   padData(i) { return isPad(i) ? padSource(i).data : null; },
 

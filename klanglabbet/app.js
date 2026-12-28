@@ -1,7 +1,7 @@
 /* Klanglabbet – gränssnittet. Allt ljud sköts av engine.js. */
-import { E } from './engine.js?v=8';
+import { E } from './engine.js?v=9';
 import { STYLES } from './sampler.js';
-import { makeTimeline } from './timeline.js?v=8';
+import { makeTimeline } from './timeline.js?v=9';
 import { paintSheet } from './paint.js';
 import { h, setText, clamp, gesture, holdKey, fxTile, knob, sheet, sheetOpen } from './controls.js';
 
@@ -644,6 +644,17 @@ tabBtns.forEach((b, i) => {
   b.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); setTab(tabBtns[(i + d + tabBtns.length) % tabBtns.length].dataset.t, true); } };
 });
 
+/* Tillbaka till de inbyggda ljuden */
+const resetSheet = () => sheet('Återställ pads', (close) => {
+  const i = ui.sel, own = S.pads.filter((p) => p.user).length;
+  const go = (list, text) => { E.resetPads(list); close(); queue(); say(text, ['ÅNGRA', () => { E.undoPads(); queue(); }], 8000); };
+  return [
+    h('p', {}, 'Du får tillbaka det inbyggda ljudet, utan effekter och med vanlig volym. Beatet ligger kvar.'),
+    h('button', { class: 'key', type: 'button', onclick: () => go([i], `Pad ${i + 1} är som från början.`) }, `Bara pad ${i + 1}, ${padName(S.pads[i])}`),
+    sure(h('button', { class: 'key', type: 'button' }), 'Alla tolv pads', own ? `${own} ${own > 1 ? 'egna ljud' : 'eget ljud'} tas bort. Tryck igen` : 'Säker? Tryck igen', () => go(S.pads.map((_, k) => k), 'Alla pads är som från början.')),
+  ];
+});
+
 /* Spelar in hur man slår av och på looparna. Blir block i LÅT. */
 async function liveSong() {
   if (S.arr) { E.arrStop(); return; }
@@ -674,7 +685,7 @@ function softKeys() {
     pads: () => [
       b('rev', 'BAKLÄNGES', () => { E.setPad(ui.sel, { rev: !S.pads[ui.sel].rev }); E.padHit(ui.sel, 1); queue(); }),
       h('span', { class: 'gap' }),
-      (soft.clear = sure(h('button', { type: 'button' }), 'TÖM PAD', 'SÄKER?', () => { E.clearPad(ui.sel); say(`Pad ${ui.sel + 1} har sitt inbyggda ljud igen.`, ['ÅNGRA', () => { E.undoPads(); queue(); }]); queue(); })),
+      b('reset', 'ÅTERSTÄLL', resetSheet),
     ],
     loop: () => [b('live', '', liveSong), b('mic', 'SLÅ PÅ MICK', () => (micChosen ? startMic(micChosen) : micSheet())),
       b('song', 'LÄGG I LÅT', () => attempt(async () => {
