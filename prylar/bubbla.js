@@ -1,5 +1,5 @@
 // Chattårets pratbubbla: tjock blank plast som lutar på sin spets.
-import { T, geo, slab, turned, canvasTex, Spring, run, phys, part, sin, cos, PI, max, min, abs, clamp } from './studio.js?v=16';
+import { T, geo, slab, turned, canvasTex, Spring, run, phys, part, sin, cos, PI, max, min, abs, clamp } from './studio.js?v=1';
 const W = 2.75, H = 1.75, R = .74, TH = .78, F = .27, LEAN = .2;
 const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k / 4; };
 const box = (x, y) => { const a = abs(x) - W / 2 + R, b = abs(y) - H / 2 + R; return Math.hypot(max(a, 0), max(b, 0)) + min(max(a, b), 0) - R; };

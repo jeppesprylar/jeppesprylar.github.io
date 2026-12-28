@@ -1,0 +1,12 @@
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+html{background:#e4e7ea}
+body{min-height:100dvh;font:400 16px/1.4 Inter,system-ui,sans-serif;color:#17191c;background:radial-gradient(120% 70% at 32% 12%,#f6f7f8,#e9ebee 55%,#dfe2e6);-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+.hylla{position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 0}
+.hylla canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hylla a{flex:0 0 50%;padding:0 6px 10px;text-align:center;color:inherit;text-decoration:none;border-radius:22px;touch-action:manipulation;min-width:0}
+.pic{display:block;aspect-ratio:1.12;margin:0 -6px}.pic img{display:block;width:100%;height:100%;object-fit:contain}.live .pic img{visibility:hidden}
+.hylla b{display:block;font-size:18px;letter-spacing:-.02em;line-height:1.25}
+.hylla .om{display:block;font-size:14px;line-height:1.3;color:#4b5057;text-wrap:balance}
+em{font-style:normal;white-space:nowrap}
+:focus-visible{outline:3px solid #17191c;outline-offset:-3px}
+@media(min-width:760px){.hylla{gap:14px 0}.pic{aspect-ratio:1.28}.hylla b{font-size:20px}}

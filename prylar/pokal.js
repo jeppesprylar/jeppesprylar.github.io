@@ -1,5 +1,5 @@
 // Chattåret MAX: guldpokal på mörklila sockel.
-import { T, slab, turned, Spring, run, phys, part, sin, cos, PI, max, clamp } from './studio.js?v=16';
+import { T, slab, turned, Spring, run, phys, part, sin, cos, PI, max, clamp } from './studio.js?v=1';
 export function pokal() {
   const root = new T.Group(), cup = new T.Group(), gold = phys({ color: 0xffc655, metalness: 1, roughness: .13 }), satin = phys({ color: 0xffbe50, metalness: 1, roughness: .36 }), plum = phys({ color: 0x211058, roughness: .28, clearcoat: 1, clearcoatRoughness: .08 });
   part(slab(1.5, 1.5, .2, .16, .05), plum, null, root); part(slab(1.24, 1.24, .42, .13, .06), plum, [0, .19, 0], root);

@@ -60,13 +60,13 @@ const go = (view) => { if (view === c.view) return scrollTo(0, 0); c.view = view
 function reset() { cache.clear(); memo.clear(); setNames(); filters(); }
 
 const ERR = { html: 'Filen är i HTML-format. Beställ en ny från Instagram och välj JSON.', tomt: 'Hittade inga meddelanden i filen. Kontrollera att Meddelanden var valt när du beställde den.', 'trasig-zip': 'Filen går inte att öppna. Den kan ha laddats ner halvvägs, så prova att ladda ner den igen.', 'låst-zip': 'Zip-filen är låst med lösenord. Packa upp den och välj message-filerna i stället.' };
-let loading = false;
+let loading = false, have = null; const hub = parent !== window ? parent.chattaret : null;
 async function load(files) {
   if (!files.length || loading) return; loading = true; $('status').textContent = 'Läser filen …';
   try { threads = await readFiles([...files], (w, x) => ($('status').textContent = `Läser ${w} … ${Math.round(x * 100)} %`)); } catch (e) { console.warn(e.name); $('status').textContent = ERR[e.message] || 'Något gick fel när filen lästes. Prova att välja den igen.'; loading = false; return; }
   $('status').textContent = 'Räknar …'; await new Promise((r) => setTimeout(r, 30)); loading = false;
   c.me = whoami(threads); const ys = new Set(); c.firstEver = Infinity; for (const t of threads) { c.firstEver = Math.min(c.firstEver, t.msgs[0].t); for (const m of t.msgs) ys.add(m.y); } c.years = [...ys].sort((a, b) => b - a);
-  Object.assign(c, { year: c.years[0], scope: 'alla', view: 'oversikt', person: null, off: new Set(), cmp: { mode: 'ar', a: null, b: null } }); rnd = 1 + (Date.now() % 1e6); reset(); $('status').textContent = ''; $('start').hidden = true; if (threads.length > 1) pick(); else open(0);
+  Object.assign(c, { year: c.years[0], scope: 'alla', view: 'oversikt', person: null, off: new Set(), cmp: { mode: 'ar', a: null, b: null } }); rnd = 1 + (Date.now() % 1e6); reset(); $('status').textContent = ''; $('start').hidden = true; have = files; hub?.loaded(files); if (threads.length > 1) pick(); else open(0);
 }
 function pick() {
   const row = (t) => h`<li><button type="button" data-open="${threads.indexOf(t)}"><b>${c.tt(t)}</b><span>${num(t.msgs.length)} ${t.msgs.length === 1 ? 'meddelande' : 'meddelanden'}</span></button></li>`, g = threads.filter((t) => t.group), p = threads.filter((t) => !t.group);
@@ -81,7 +81,7 @@ $('year').onchange = (e) => { c.year = e.target.value === 'alla' ? 'alla' : +e.t
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.open) open(d.open); else if (d.scope) { setScope(d.scope); later(() => render()); } else if (d.view) go(d.view); else if (d.go) { c.person = d.go; if (c.view === 'personer') later(() => render(false)); else go('personer'); } else if (d.share) saver(shown[+d.share]);
-  else if (d.cmp) { c.cmp = { mode: d.cmp, a: null, b: null }; later(() => render(false)); } else if (d.act === 'dice') render(false); else if (d.act === 'restart') { threads = []; reset(); $('app').hidden = $('filter').hidden = true; $('start').hidden = false; document.body.classList.remove('on'); $('view').innerHTML = ''; }
+  else if (d.cmp) { c.cmp = { mode: d.cmp, a: null, b: null }; later(() => render(false)); } else if (d.act === 'dice') render(false); else if (d.act === 'restart') { threads = []; have = null; hub?.loaded(null); reset(); $('app').hidden = $('filter').hidden = true; $('start').hidden = false; document.body.classList.remove('on'); $('view').innerHTML = ''; }
   else if (b.id === 'more') b.ariaExpanded = String($('nav').classList.toggle('open')); else if ('close' in d) $('saver').close();
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('nav').classList.remove('open'); });
@@ -99,3 +99,14 @@ $('psend').onclick = async () => { try { await navigator.share({ files: [await f
 $('saver').onclick = (e) => { if (e.target === $('saver')) $('saver').close(); };
 document.querySelector('.waves').innerHTML = Array.from({ length: 12 }, (_, i) => { let d = 'M0 '; for (let x = 0; x <= 1200; x += 40) d += `${x ? 'L' + x + ' ' : ''}${(170 + Math.sin(x * 0.006 + i * 0.14) * (45 + i * 4) + Math.sin(x * 0.013 + i * 0.1) * 18).toFixed(1)} `; return `<path d="${d}" stroke="hsl(${200 + i * 15} 100% 62%)" opacity="${(0.5 - i * 0.025).toFixed(2)}"/>`; }).join('');
 Promise.all(['800 40px "Baloo 2"', '600 16px Inter'].map((f) => document.fonts.load(f, 'Åä1ł')));
+
+// Sidan runt om byter mellan vanlig och MAX och skickar med filen, gruppen och året
+globalThis.version = {
+  stop: () => { if (play && c.view === 'wrapped') later(() => render(false)); }, get files() { return have; }, get at() { return !$('app').hidden && c.thread ? { title: c.thread.title, year: c.year } : null; },
+  async take(files, at) {
+    if (files && files !== have) { play?.stop(); play = null; $('app').hidden = $('filter').hidden = $('pick').hidden = true; $('start').hidden = false; document.body.classList.remove('on'); await load(files); }
+    if (!at || !threads.length || have !== files) return; const i = threads.findIndex((t) => t.title === at.title); if (i < 0 || (!$('app').hidden && +c.scope === i && c.year === at.year)) return;
+    if (threads[i].msgs.some((m) => m.y === at.year)) c.year = at.year; if ($('app').hidden) open(i); else { setScope(i); later(() => render()); }
+  },
+};
+if (hub) { document.documentElement.classList.add('in'); hub.ready(globalThis.version); }

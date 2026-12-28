@@ -66,3 +66,5 @@ dl>div{display:flex;justify-content:space-between;gap:14px;padding:7px 0}dl>div+
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:14px 0}.bar .note{margin:0}
 @media(max-width:760px){.deck{grid-template-columns:1fr 1fr}.bar .cta,.bar .line{width:100%}}
 .hear{margin-top:12px}.hear[hidden]{display:none}
+
+.in .top>a,.in .top h1{display:none}.in .top{padding-top:6px}.in #filter{margin-left:auto}

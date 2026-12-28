@@ -1,5 +1,5 @@
 // Resekassans väska: marinblått läder, mässing och tre mynt.
-import { T, tray, slab, loft, geo, turned, canvasTex, Spring, run, phys, part, sin, cos, PI, max, min, clamp } from './studio.js?v=16';
+import { T, tray, slab, loft, geo, turned, canvasTex, Spring, run, phys, part, sin, cos, PI, max, min, clamp } from './studio.js?v=1';
 const W = 2.75, D = 1.95, H1 = .62, H2 = .42, R = .26, F = .11, FOOT = .05;
 
 export function vaska() {

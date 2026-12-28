@@ -1,5 +1,5 @@
 // Tidskapselns timglas. Sanden räknas ut ur glasets form varje bild den rinner.
-import { T, turned, canvasTex, Spring, run, phys, part, sin, cos, PI, max, min, sqrt, exp, abs, clamp } from './studio.js?v=16';
+import { T, turned, canvasTex, Spring, run, phys, part, sin, cos, PI, max, min, sqrt, exp, abs, clamp } from './studio.js?v=1';
 const HALF = 1.02, PL = .15, NECK = .055, MID = PL + HALF, RAD = .66;
 const wall = y => { const t = clamp(abs(y) / HALF); const s = t * t * (3 - 2 * t); return NECK + (RAD - NECK) * (t < .72 ? sin(clamp(t / .72) ** 1.25 * PI / 2) : 1 - .10 * ((t - .72) / .28) ** 2) + s * 0; };
 const SEG = 56, ROW = 26;

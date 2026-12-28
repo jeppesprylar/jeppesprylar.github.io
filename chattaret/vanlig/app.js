@@ -14,7 +14,7 @@ async function load(files) {
   if (!files.length) return;
   $('status').textContent = 'Läser filen …';
   try { threads = await readFiles([...files], (x) => ($('status').textContent = `Läser chattarna … ${Math.round(x * 100)} %`)); } catch (e) { console.warn(e.name); $('status').textContent = ERR[e.message] || 'Något gick fel när filen lästes. Prova att välja den igen.'; return; }
-  $('status').textContent = '';
+  $('status').textContent = ''; have = files; hub?.loaded(files);
   if (threads.length === 1) return open(threads[0]);
   const item = (t) => el('li', {}, el('button', { type: 'button', onclick: () => open(t) }, el('b', { textContent: t.title }), el('span', { textContent: `${num(t.msgs.length)} ${t.msgs.length === 1 ? 'meddelande' : 'meddelanden'}` })));
   const a = threads.filter((t) => t.group), b = threads.filter((t) => !t.group);
@@ -50,6 +50,7 @@ const goto = (id) => { const c = P.find((x) => x.id === id); if (c) { seek(c.sta
 function seek(t) { pos = t; if (playing) { cut(); go(); } paint(); }
 function paint() { if (!R) return; draw($('cv').getContext('2d'), P, D, pos); [...$('segs').children].forEach((b, i) => b.firstChild.style.setProperty('--p', Math.max(0, Math.min(1, (pos - P[i].start) / P[i].dur)) * 100 + '%')); }
 
+let have = null; const hub = parent !== window ? parent.chattaret : null;
 let own = null, ownId = 0, loading = 0;
 const mus = () => { const v = document.querySelector('[name=mus]:checked').value; return v === 'own' && !own ? 'app' : v; };
 const key = () => P.map((c) => c.id).join() + (mus() === 'own' ? `|${ownId}|${$('from').value}` : '');
@@ -76,7 +77,7 @@ async function create() {
 $('file').onchange = async (e) => { await load([...e.target.files]); e.target.value = ''; };
 for (const n of ['dragover', 'dragleave', 'drop']) addEventListener(n, (e) => { e.preventDefault(); $('drop').classList.toggle('over', n === 'dragover'); if (n === 'drop' && !$('start').hidden) load([...e.dataTransfer.files]); });
 $('demo').onclick = async () => { const { demoFiles } = await import('./demo.js?v=6'); load(demoFiles(new Date().getMonth() < 2 ? new Date().getFullYear() - 1 : new Date().getFullYear())); };
-$('restart').onclick = () => { pause(); job?.abort(); if (!$('edit').hidden && threads.length > 1) show('pick'); else { threads = []; th = R = null; show('start'); } };
+$('restart').onclick = () => { pause(); job?.abort(); if (!$('edit').hidden && threads.length > 1) show('pick'); else { threads = []; th = R = null; have = null; hub?.loaded(null); show('start'); } };
 // Som en story: tryck på sidorna för att bläddra, håll kvar för att pausa.
 const now = () => Math.max(0, P.findLastIndex((c) => pos >= c.start));
 function jump(i) { i = Math.max(0, Math.min(P.length - 1, i)); pos = P[i].start; paint(); if (playing) go(); else play(); }
@@ -109,3 +110,10 @@ $('gname').oninput = (e) => { group = e.target.value.trim(); changed(); }; $('ye
 $('share').onclick = () => navigator.share({ files: [result] }).catch((e) => { if (e.name !== 'AbortError') $('mstat').textContent = 'Det gick inte att dela. Tryck på Spara i stället.'; });
 document.addEventListener('visibilitychange', () => document.hidden && playing && pause());
 Promise.all(['800 40px "Baloo 2"', '600 16px Inter'].map((f) => document.fonts.load(f, 'Åä1ł'))).then(paint);
+
+// Sidan runt om byter mellan vanlig och MAX och skickar med filen, gruppen och året
+globalThis.version = {
+  stop: pause, get files() { return have; }, get at() { return $('edit').hidden ? null : { title: th.title, year: +$('year').value }; },
+  async take(files, at) { if (files && files !== have) { pause(); job?.abort(); show('start'); await load(files); } if (!at || !threads.length || have !== files) return; const t = threads.find((x) => x.title === at.title); if (!t) return; if (t !== th || $('edit').hidden) open(t); if (yearsOf(t).some(([y]) => +y === at.year) && +$('year').value !== at.year) { $('year').value = at.year; setYear(at.year); } },
+};
+if (hub) { document.documentElement.classList.add('in'); hub.ready(globalThis.version); }

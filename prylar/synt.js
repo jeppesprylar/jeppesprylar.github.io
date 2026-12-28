@@ -1,5 +1,5 @@
 // Klanglabbets synt.
-import { T, slab, turned, canvasTex, Spring, sin, cos, PI, max, min, abs, clamp } from './studio.js?v=16';
+import { T, slab, turned, canvasTex, Spring, sin, cos, PI, max, min, abs, clamp } from './studio.js?v=1';
 const W = 3.4, D = 2.5, FRONT = .42, BACK = .86, BASE = .11, A = Math.atan((BACK - FRONT) / D);
 const KNOB = [.9, -.43], DISP = [-.7, -.62, 1.42, .72], LED = i => [-1.32 + i * .177, -.04], PAD = i => [-1.11 + (i % 4) * .74, i < 4 ? .385 : .83];
 const REST = -2.3 + .52 * 4.6;

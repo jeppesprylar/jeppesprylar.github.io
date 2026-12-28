@@ -1,5 +1,5 @@
 // Pruttkudden: en form som är rund kropp, gjutsöm och pip i ett stycke.
-import { T, geo, Spring, run, phys, part, sin, cos, PI, max, min, sqrt, abs, exp, clamp } from './studio.js?v=16';
+import { T, geo, Spring, run, phys, part, sin, cos, PI, max, min, sqrt, abs, exp, clamp } from './studio.js?v=1';
 const CX = -.42, R = 1.18, END = 1.72, A = .48;
 const smax = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return max(a, b) + h * h * k / 4; };
 const neck = x => .19 + .13 * clamp((x - 1.15) / .57) ** 2, rad = (x, r) => sqrt(max(0, r * r - (x - CX) ** 2));
