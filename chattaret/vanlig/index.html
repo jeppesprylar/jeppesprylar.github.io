@@ -6,24 +6,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#c9b6ff">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="description" content="Gör en video om året i er Instagram-grupp. Allt räknas ut i din egen webbläsare.">
+<meta name="description" content="Gör en video om året i er WhatsApp- eller Instagram-grupp. Allt räknas ut i din egen webbläsare.">
 <title>Chattåret</title>
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../icon-180.png">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="stylesheet" href="../../fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <header><a href="../" aria-label="Tillbaka till Chattåret"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><b>Chattåret</b><button id="restart" type="button" hidden>Byt grupp</button></header>
 <main>
   <section id="start">
     <h1>Vem skrev mest, vem dödade samtalet och vem bara läste?</h1>
-    <p class="lead">Lägg in filen från Instagram så blir gruppens år en video på drygt en minut.</p>
-    <label class="drop" id="drop"><input id="file" type="file" multiple accept=".zip,.json,application/zip,application/json"><strong>Välj filen från Instagram</strong><span>Zip-filen som den är. Har du fått flera, välj alla.</span></label>
+    <p class="lead">Lägg in filen från WhatsApp eller Instagram så blir gruppens år en video.</p>
+    <label class="drop" id="drop"><input id="file" type="file" multiple accept=".zip,.json,.txt,application/zip,application/json,text/plain"><strong>Välj filen från WhatsApp eller Instagram</strong><span>Filen som den är. Har du fått flera, välj alla.</span></label>
     <p id="status" role="status" aria-live="polite"></p>
     <button class="line" id="demo" type="button">Prova med en påhittad grupp</button>
     <p class="safe"><strong>Chatten stannar hos dig.</strong> Allt räknas ut i webbläsaren. Sidan är spärrad från att skicka något vidare och sparar ingenting.</p>
+    <details><summary>Så får du filen från WhatsApp</summary>
+      <ol><li>Öppna gruppen i WhatsApp.</li><li>Android: tryck på de tre prickarna, sedan <b>Mer</b> och <b>Exportera chatt</b>. iPhone: tryck på gruppens namn och välj <b>Exportera chatt</b> längst ner.</li><li>Välj <b>Utan media</b>.</li><li>Skicka filen till dig själv, till exempel via mejl eller Drive, och ladda ner den.</li><li>Välj filen här uppe. Den slutar på .txt eller .zip.</li></ol>
+      <p>Filen är klar direkt. Går det inte att exportera kan någon ha slagit på avancerad chattsekretess i gruppen. Reaktioner följer inte med från WhatsApp, så de korten byts ut eller hoppas över.</p></details>
     <details><summary>Så får du filen från Instagram</summary>
       <ol><li>Öppna inställningarna i Instagram och tryck på <b>Meta-konto</b>. Hos en del heter det fortfarande Kontocenter.</li><li>Tryck på <b>Din information och dina behörigheter</b>.</li><li>Tryck på <b>Exportera din information</b> och sedan <b>Skapa export</b>.</li><li>Välj <b>Exportera till enhet</b>.</li><li>Ta bara med <b>Meddelanden</b>, och sätt datumen så att hela året kommer med.</li><li>Byt format till <b>JSON</b>. Med HTML går det inte.</li><li>Tryck på <b>Starta export</b>. Du får ett mejl när filen är klar. Det kan ta allt från minuter till dagar.</li></ol>
       <p>Menyerna kan heta lite olika. Krypterade chattar kan saknas i filen.</p></details>
@@ -51,6 +54,6 @@
     </div>
   </section>
 </main>
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

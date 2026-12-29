@@ -1,14 +1,14 @@
-import { readFiles, whoami } from './data.js?v=5';
-import { compute } from './stats.js?v=5';
-import { phrases } from './phrases.js?v=5';
-import V from './views.js?v=5';
-import { h, panel, icon } from './panels.js?v=5';
-import { still, can } from './paint.js?v=5';
-import { shorten, num } from './fmt.js?v=5';
-import { player } from './player.js?v=5';
-import { sharer } from './share.js?v=5';
+import { readFiles, whoami } from './data.js?v=6';
+import { compute } from './stats.js?v=6';
+import { phrases } from './phrases.js?v=6';
+import V from './views.js?v=6';
+import { h, panel, icon } from './panels.js?v=6';
+import { still, can } from './paint.js?v=6';
+import { shorten, num } from './fmt.js?v=6';
+import { player } from './player.js?v=6';
+import { sharer } from './share.js?v=6';
 const $ = (id) => document.getElementById(id), DAYMS = 864e5;
-const NAV = [['oversikt', 'Översikt', 'home'], ['wrapped', 'Wrapped', 'play'], ['dela', 'Dela', 'share'], ['classic', 'Classic Stats', 'table'], ['personer', 'Personer', 'person'], ['grupper', 'Grupper', 'group'], ['ord', 'Ord och emojis', 'smile'], ['samtal', 'Samtal och ton', 'talk'], ['medier', 'Medier', 'image'], ['fame', 'Hall of Fame', 'trophy'], ['rekord', 'Rekord', 'crown'], ['citat', 'Citat', 'quote'], ['tidslinje', 'Tidslinje', 'calendar'], ['jamfor', 'Jämför', 'swap'], ['installningar', 'Inställ\u00adningar', 'gear']];
+const NAV = [['oversikt', 'Översikt', 'home'], ['wrapped', 'Wrapped', 'play'], ['dela', 'Dela', 'share'], ['classic', 'Classic Stats', 'table'], ['personer', 'Personer', 'person'], ['grupper', 'Grupper', 'group'], ['ord', 'Ord och emojis', 'smile'], ['samtal', 'Samtal och ton', 'talk'], ['kuriosa', 'Kuriosa', 'dice'], ['medier', 'Medier', 'image'], ['fame', 'Hall of Fame', 'trophy'], ['rekord', 'Rekord', 'crown'], ['citat', 'Citat', 'quote'], ['tidslinje', 'Tidslinje', 'calendar'], ['jamfor', 'Jämför', 'swap'], ['installningar', 'Inställ\u00adningar', 'gear']];
 const ALIAS = 'Glada Grävlingen,Lömska Lodjuret,Trötta Tapiren,Hala Hajen,Busiga Bävern,Fina Fladdermusen,Sura Svanen,Kaxiga Kaninen,Modiga Musen,Pigga Pingvinen,Dansande Delfinen,Vilda Vesslan,Lata Lamadjuret,Rara Räven,Envisa Ekorren,Arga Alpackan,Coola Koalan,Nyfikna Näbbdjuret,Jäktade Jaguaren,Ystra Yaken,Uttråkade Ugglan,Oroliga Ostronet,Tappra Tranan,Heta Hamstern,Ivriga Igelkotten,Mystiska Mården,Sköna Sköldpaddan,Vresiga Vargen,Kloka Krokodilen,Bleka Björnen'.split(',');
 let threads = [], cache = new Map(), memo = new Map(), shown = [], first = new Map(), alias = new Map(), tAlias = new Map(), scrubRe = null, play = null, rnd = 1;
 const c = { year: 'alla', scope: 'alla', view: 'oversikt', person: null, me: '', lang: 'sv', anon: false, everyday: false, withMe: false, off: new Set(), cmp: { mode: 'ar', a: null, b: null } };
@@ -59,7 +59,7 @@ function setScope(s) { c.scope = String(s); c.person = null; c.cmp.a = c.cmp.b =
 const go = (view) => { if (view === c.view) return scrollTo(0, 0); c.view = view; $('nav').classList.remove('open'); later(() => { render(); $('view').focus({ preventScroll: true }); }); };
 function reset() { cache.clear(); memo.clear(); setNames(); filters(); }
 
-const ERR = { html: 'Filen är i HTML-format. Beställ en ny från Instagram och välj JSON.', tomt: 'Hittade inga meddelanden i filen. Kontrollera att Meddelanden var valt när du beställde den.', 'trasig-zip': 'Filen går inte att öppna. Den kan ha laddats ner halvvägs, så prova att ladda ner den igen.', 'låst-zip': 'Zip-filen är låst med lösenord. Packa upp den och välj message-filerna i stället.' };
+const ERR = { html: 'Filen är i HTML-format. Beställ en ny från Instagram och välj JSON.', tomt: 'Hittade inga meddelanden i filen. Kommer den från Instagram, kontrollera att Meddelanden var valt när du beställde den.', 'inte-whatsapp': 'Textfilen ser inte ut som en exporterad WhatsApp-chatt. Öppna gruppen i WhatsApp och välj Exportera chatt.', 'trasig-zip': 'Filen går inte att öppna. Den kan ha laddats ner halvvägs, så prova att ladda ner den igen.', 'låst-zip': 'Zip-filen är låst med lösenord. Packa upp den och välj message-filerna i stället.' };
 let loading = false, have = null; const hub = parent !== window ? parent.chattaret : null;
 async function load(files) {
   if (!files.length || loading) return; loading = true; $('status').textContent = 'Läser filen …';
@@ -75,7 +75,7 @@ function pick() {
 function open(s) { setScope(s); c.view = 'oversikt'; later(() => { render(); $('pick').hidden = true; $('app').hidden = $('filter').hidden = false; document.body.classList.add('on'); }); }
 $('file').onchange = async (e) => { await load([...e.target.files]); e.target.value = ''; };
 for (const n of ['dragover', 'dragleave', 'drop']) addEventListener(n, (e) => { e.preventDefault(); $('drop').classList.toggle('over', n === 'dragover'); if (n === 'drop' && !$('start').hidden) load([...e.dataTransfer.files]); });
-$('demo').onclick = async () => { $('status').textContent = 'Hittar på ett konto …'; await new Promise((r) => setTimeout(r, 30)); const { demoFiles } = await import('./demo.js?v=5'); load(demoFiles()); };
+$('demo').onclick = async () => { $('status').textContent = 'Hittar på ett konto …'; await new Promise((r) => setTimeout(r, 30)); const { demoFiles } = await import('./demo.js?v=6'); load(demoFiles()); };
 $('filter').onsubmit = (e) => e.preventDefault();
 $('year').onchange = (e) => { c.year = e.target.value === 'alla' ? 'alla' : +e.target.value; later(() => render(false)); }; $('scope').onchange = (e) => { setScope(e.target.value); later(() => render(false)); };
 document.addEventListener('click', (e) => {

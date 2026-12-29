@@ -1,4 +1,4 @@
-import { num } from './data.js?v=6';
+import { num } from './data.js?v=7';
 // Varje kort är en ren funktion av tiden, så förhandsvisning och färdig video blir identiska.
 export const W = 1080, H = 1920, BEAT = 60 / 140, BAR = BEAT * 4;
 const INK = '#17102b', TOMATO = '#ff4b2b', COBALT = '#2a3cff', LIME = '#d6ff3f', PINK = '#ff9be0', LILAC = '#c9b6ff', WHITE = '#fff', GREEN = '#0bbf72', YELLOW = '#ffc91f', NIGHT = '#0d0a2e';
@@ -64,7 +64,7 @@ const S = {
     T(num(Math.round(R.total * out(at(t, 0.1, BEAT * 3)))), W / 2, 580, { size: 400, max: 940, color: WHITE, k: 1 + kick(t) * 0.025 });
     T(R.total === 1 ? 'meddelande' : 'meddelanden', W / 2, 790, { size: 104, color: WHITE });
     const many = R.reels >= R.shares * 0.7;
-    const L = [[R.photos + R.videos, 'bilder och videor', LIME], [R.voice, 'röstmeddelanden', PINK], [R.shares, many ? 'delade reels' : 'delade inlägg', YELLOW], [R.reactions, 'reaktioner', WHITE]].filter((x) => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 3);
+    const L = [[R.photos + R.videos, 'bilder och videor', LIME], [R.media, 'bilder och annat', LIME], [R.wa ? R.words : 0, 'ord', WHITE], [R.voice, 'röstmeddelanden', PINK], [R.shares, many ? 'delade reels' : 'delade inlägg', YELLOW], [R.reactions, 'reaktioner', WHITE]].filter((x) => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 3);
     L.forEach(([n, s, c], i) => {
       const y = 940 + i * 165, side = i % 2 ? 1 : -1, str = num(n) + ' ' + s; setFont(68); const w = Math.min(860, g.measureText(str).width + 100), x = side < 0 ? 90 : W - 90 - w;
       scaled(side < 0 ? x : x + w, y + 130, pop(at(t, BEAT * (2 + i), 0.28)), () => { bubble(side < 0 ? 0 : -w, -130, w, 130, c, side, 60); T(str, (side < 0 ? w : -w) / 2, -65, { size: 68, max: w - 80 }); });
@@ -118,7 +118,7 @@ const S = {
     g.fillStyle = INK; g.beginPath(); g.arc(cx, cy, 332, 0, 7); g.fill(); g.fillStyle = PINK; g.beginPath(); g.arc(cx, cy, 316, 0, 7); g.fill();
     g.strokeStyle = INK; g.lineWidth = 28; g.lineCap = g.lineJoin = 'round'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(cx + s * 185, cy - 135); g.lineTo(cx + s * 75, cy - 80); g.lineTo(cx + s * 185, cy - 25); g.stroke(); }
     g.save(); g.fillStyle = INK; g.beginPath(); g.moveTo(cx - 180, cy + 35); g.lineTo(cx + 180, cy + 35); g.bezierCurveTo(cx + 170, cy + 35 + 290 * o, cx - 170, cy + 35 + 290 * o, cx - 180, cy + 35); g.fill(); g.clip(); g.fillStyle = TOMATO; g.beginPath(); g.ellipse(cx, cy + 60 + 215 * o, 120, 80, 0, 0, 7); g.fill(); g.fillStyle = WHITE; g.fillRect(cx - 180, cy + 30, 360, 36); g.restore();
-    scaled(W / 2, 1290, pop(at(t, BEAT * 2, 0.35)), () => { bubble(-440, -165, 880, 330, INK, 1, 90); T(D.name(p.id), 0, -50, { size: 190, max: 780, color: WHITE }); T(`fick ${num(p.laughs)} skrattreaktioner`, 0, 95, { size: 66, max: 780, color: YELLOW }); });
+    scaled(W / 2, 1290, pop(at(t, BEAT * 2, 0.35)), () => { bubble(-440, -165, 880, 330, INK, 1, 90); T(D.name(p.id), 0, -50, { size: 190, max: 780, color: WHITE }); T(D.R.noReact ? `fick folk att skratta ${num(p.laughs)} gånger` : `fick ${num(p.laughs)} skrattreaktioner`, 0, 95, { size: 66, max: 780, color: YELLOW }); });
     label('Roligast i gruppen', t, INK, 290);
   },
   reels(t, D) {
@@ -142,7 +142,7 @@ const S = {
       scaled(80, y + h, pop(at(t, open, 0.3)), () => { bubble(0, -h, w, h, WHITE, -1, 80); lines(b, 65, -h / 2, INK, 'left'); });
       m.e.forEach(([e], i) => scaled(Math.min(80 + w, 960) - 70 - i * 120, y + h + 25, pop(at(t, BEAT * (4 + i * 0.5), 0.25)) * (1 + kick(t) * 0.05), () => { g.fillStyle = INK; g.beginPath(); g.arc(0, 0, 66, 0, 7); g.fill(); T(e, 0, 3, { size: 78 }); }));
       const p = { id: m.by }; avatar(D, p, 160, 1330, 80, pop(at(t, BEAT * 3, 0.3)));
-      T(D.name(m.by), 270, 1290, { size: 96, align: 'left', max: 720, k: pop(at(t, BEAT * 3, 0.3)) }); T(`${date(m.t)} · ${m.n} reaktioner`, 270, 1385, { size: 58, align: 'left', max: 720, k: pop(at(t, BEAT * 3, 0.3)) });
+      T(D.name(m.by), 270, 1290, { size: 96, align: 'left', max: 720, k: pop(at(t, BEAT * 3, 0.3)) }); T(`${date(m.t)} · ${m.laughed ? `fick ${m.n} att skratta` : m.n + ' reaktioner'}`, 270, 1385, { size: 58, align: 'left', max: 720, k: pop(at(t, BEAT * 3, 0.3)) });
     }
   },
   ord(t, D) {
@@ -166,6 +166,41 @@ const S = {
     T(`${num(Math.round(r.n * out(at(t, BEAT * 3, BEAT * 3))))} emojis`, cx, 1310, { size: 100, color: YELLOW, k: pop(at(t, BEAT * 3, 0.3)) });
     if (r.second) T(`Tvåa: ${D.name(r.second.id)} med ${num(r.second.emoji)}`, cx, 1405, { size: 54, color: WHITE, k: pop(at(t, BEAT * 5, 0.3)) });
     const e = D.R.emoji.slice(0, 4), k = pop(at(t, BEAT * 6.5, 0.3)); T('Gruppens favoriter', 130, 1500, { size: 54, color: WHITE, align: 'left', max: 470, k }); e.forEach(([x], i) => T(x, 660 + i * 100, 1500, { size: 78, k }));
+  },
+  par(t, D) {
+    const r = D.R.pair, cx = W / 2, y = 760; fill(PINK); label('Kan inte sluta prata med varandra', t, INK, 300);
+    const near = out(at(t, 0.1, BEAT * 2)), sway = Math.sin(t * 3) * 14; [[r.a, -1], [r.b, 1]].forEach(([id, s]) => { avatar(D, { id }, cx + s * (520 - 330 * near) + sway, y + 120, 165, 1); });
+    for (let i = 0; i < 6; i++) { const k = ((t / BEAT) * 0.5 + i / 6) % 1, s = i % 2 ? 1 : -1; if (t < BEAT * 2) break; scaled(cx + s * (60 + k * 200), y - 90 - k * 210, Math.sin(k * 3.14) * 1.1, () => { bubble(-62, -44, 124, 88, i % 2 ? COBALT : WHITE, s, 40); for (let j = -1; j < 2; j++) { g.fillStyle = i % 2 ? WHITE : INK; g.beginPath(); g.arc(j * 28, 0, 9, 0, 7); g.fill(); } }); }
+    T(`${D.name(r.a)} och ${D.name(r.b)}`, cx, 1195, { size: 150, max: 940, k: pop(at(t, BEAT * 2, 0.35)) });
+    T(`svarade varandra ${num(Math.round(r.n * out(at(t, BEAT * 3, BEAT * 3))))} gånger`, cx, 1335, { size: 74, k: pop(at(t, BEAT * 3, 0.3)) });
+    if (r.second) T(`Tvåa: ${D.name(r.second.a)} och ${D.name(r.second.b)}, ${num(r.second.n)}`, cx, 1460, { size: 54, color: '#8a1f6a', k: pop(at(t, BEAT * 5.5, 0.3)) });
+  },
+  jobb(t, D) {
+    const r = D.R.work, cx = W / 2, cy = 740; fill(LIME); label('Borde ha gjort något annat', t, INK, 300);
+    scaled(cx, cy, pop(at(t, 0.1, 0.35)) * (1 + kick(t) * 0.015), () => { g.fillStyle = INK; g.beginPath(); g.arc(0, 0, 330, 0, 7); g.fill(); g.fillStyle = WHITE; g.beginPath(); g.arc(0, 0, 304, 0, 7); g.fill();
+      g.fillStyle = PINK; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 304, 1.5 * Math.PI, 1.5 * Math.PI + 4 / 12 * 6.2832); g.closePath(); g.fill(); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 304, Math.PI, 1.5 * Math.PI); g.closePath(); g.fill();
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.2832; T(String(i || 12), Math.sin(a) * 245, -Math.cos(a) * 245, { size: 62 }); }
+      const v = 9 + ((t / BEAT) * 0.9) % 7, hand = (a, l, w, c) => { g.save(); g.rotate(a); g.fillStyle = c; g.beginPath(); g.roundRect(-w / 2, -l, w, l + 24, w / 2); g.fill(); g.restore(); }; hand((v / 12) * 6.2832, 140, 26, INK); hand((v % 1) * 6.2832, 205, 16, TOMATO); g.fillStyle = INK; g.beginPath(); g.arc(0, 0, 24, 0, 7); g.fill(); });
+    T(D.name(r.p.id), cx, 1205, { size: 200, k: pop(at(t, BEAT * 2, 0.35)) }); T(`${r.pct} % på arbetstid`, cx, 1350, { size: 92, k: pop(at(t, BEAT * 3, 0.3)) }); T(`${num(r.n)} meddelanden vardagar nio till fyra`, cx, 1450, { size: 60, k: pop(at(t, BEAT * 4, 0.3)) });
+  },
+  sen(t, D) {
+    const r = D.R.late, cx = W / 2; fill(COBALT); label('”Jag är strax där”', t, WHITE, 310);
+    g.fillStyle = '#1b2ac8'; g.fillRect(-60, 830, W + 120, 180); for (let i = 0; i < 9; i++) { g.fillStyle = WHITE; g.fillRect(((i * 170 - t * 700) % 1530 + 1530) % 1530 - 170, 912, 90, 14); }
+    const x = cx + Math.sin(t * 2) * 60, y = 850 - Math.abs(Math.sin(t * 9)) * 24; for (let i = 0; i < 3; i++) { g.fillStyle = LILAC; const k = (t * 2 + i / 3) % 1; g.globalAlpha = 1 - k; g.beginPath(); g.arc(x - 170 - k * 220, 900 - k * 40, 20 + k * 34, 0, 7); g.fill(); } g.globalAlpha = 1;
+    avatar(D, r.p, x, y - 150, 150, pop(at(t, 0.1, 0.35))); g.strokeStyle = WHITE; g.lineCap = 'round'; g.lineWidth = 34; for (const s of [0, 1]) { const a = Math.sin(t * 18 + s * 3.14) * 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(a) * 110, y + Math.cos(a) * 110); g.stroke(); }
+    T(D.name(r.p.id), cx, 1180, { size: 200, color: WHITE, k: pop(at(t, BEAT * 2, 0.35)) }); T(`sen eller ”på väg” ${num(r.n)} gånger`, cx, 1325, { size: 80, color: LIME, k: pop(at(t, BEAT * 3, 0.3)) });
+    if (r.second) T(`Tvåa: ${D.name(r.second.id)} med ${num(r.second.n)}`, cx, 1445, { size: 56, color: WHITE, k: pop(at(t, BEAT * 5.5, 0.3)) });
+  },
+  vagg(t, D) {
+    const r = D.R.ignored, cx = W / 2; fill(TOMATO); label('Pratar med väggen', t, WHITE, 300);
+    for (let i = 0; i < 6; i++) for (let j = -1; j < 5; j++) { const k = pop(at(t, 0.05 + (5 - i) * 0.06, 0.25)); if (k <= 0) continue; const x = 90 + j * 235 + (i % 2) * 117, a = Math.max(90, x), b = Math.min(990, x + 220); if (b - a > 20) { g.fillStyle = (i + j) % 3 ? '#a82412' : '#8d1a0b'; g.beginPath(); g.roundRect(a, 440 + i * 100, b - a, 86 * k, 14); g.fill(); } }
+    const q = Math.floor(t / BEAT), s = pop(at(t % (BEAT * 2), 0, 0.25)); scaled(cx, 790, t > BEAT ? s : 0, () => { bubble(-210, -105, 420, 210, WHITE, -1, 90); T(['Hallå?', 'Nån?', 'Ser ni det här?', 'Jaha', 'Ok då'][Math.floor(q / 2) % 5], 0, 0, { size: 92, max: 360 }); }, 0.03);
+    T(D.name(r.p.id), cx, 1190, { size: 200, color: WHITE, k: pop(at(t, BEAT * 2, 0.35)) }); T(`${num(r.n)} frågor utan svar`, cx, 1335, { size: 96, color: YELLOW, k: pop(at(t, BEAT * 3, 0.3)) }); T('på minst tre timmar', cx, 1435, { size: 60, color: WHITE, k: pop(at(t, BEAT * 4, 0.3)) });
+  },
+  anger(t, D) {
+    const r = D.R.regret, cx = W / 2; fill('#0095b8'); label('Tog tillbaka det sagda', t, WHITE, 300);
+    for (let i = 0; i < 4; i++) { const k = cl((t - BEAT * (0.5 + i * 1.5)) / (BEAT * 2.2)); if (k <= 0) continue; const y = 500 + i * 160, s = i % 2 ? 1 : -1, gone = out(at(k, 0.55, 0.45)); scaled(s < 0 ? 110 : W - 110, y + 60, pop(Math.min(1, k * 5)), () => { const w = [560, 430, 620, 380][i]; bubble(s < 0 ? 0 : -w, -120, w, 120, gone > 0.5 ? '#66bfd1' : WHITE, s, 56); if (gone < 1) { g.fillStyle = '#0095b8'; g.beginPath(); g.roundRect((s < 0 ? 44 : -w + 44), -74, (w - 88) * (1 - gone), 28, 14); g.fill(); } if (gone > 0.6) T('Raderat', (s < 0 ? w : -w) / 2, -60, { size: 58, color: INK }); }); }
+    T(D.name(r.p.id), cx, 1220, { size: 190, color: WHITE, k: pop(at(t, BEAT * 2, 0.35)) }); T(`raderade ${num(r.n)} meddelanden`, cx, 1355, { size: 86, color: YELLOW, k: pop(at(t, BEAT * 3, 0.3)) }); T('Gruppen hann säkert läsa', cx, 1460, { size: 58, color: WHITE, k: pop(at(t, BEAT * 6, 0.3)) });
   },
   dodare(t, D) {
     const p = D.R.killer; fill(INK); label('Här dog samtalet', t, WHITE, 330);
@@ -214,7 +249,12 @@ export const CARDS = [
   { id: 'meddelande', name: 'Årets meddelande', bars: 3, mood: 'light', ok: (R) => R.best.length > 0 },
   { id: 'ord', name: 'Orden ni tjatar om', bars: 3, mood: 'full', ok: (R) => R.words.length > 0 },
   { id: 'uttryck', name: 'Gruppens egna uttryck', bars: 3, mood: 'light', ok: (R) => R.sayings.length > 0 },
+  { id: 'par', name: 'Radarparet', bars: 3, mood: 'light', ok: (R) => !!R.pair },
+  { id: 'jobb', name: 'Skriver på arbetstid', bars: 3, mood: 'full', ok: (R) => !!R.work },
+  { id: 'vagg', name: 'Pratar med väggen', bars: 3, mood: 'light', ok: (R) => !!R.ignored },
+  { id: 'sen', name: 'Tidsoptimisten', bars: 3, mood: 'full', ok: (R) => !!R.late },
   { id: 'emoji', name: 'Flest emojis', bars: 3, mood: 'full', ok: (R) => !!R.emojier },
+  { id: 'anger', name: 'Ångerköparen', bars: 3, mood: 'full', ok: (R) => !!R.regret },
   { id: 'dodare', name: 'Konversationsdödaren', bars: 3, mood: 'flat', ok: (R) => !!R.killer },
   { id: 'dagen', name: 'Galnaste dagen', bars: 3, mood: 'full', ok: (R) => R.total > 0 },
   { id: 'tyst', name: 'Längsta tystnaden', bars: 3, mood: 'silence', ok: (R) => !!R.gap },

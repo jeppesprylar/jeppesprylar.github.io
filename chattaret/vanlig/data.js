@@ -1,4 +1,6 @@
-import { listZip } from './zip.js?v=6';
+import { listZip } from './zip.js?v=7';
+import { readWhatsApp, fromZip } from '../wa.js?v=1';
+import { newFun, addFun, pairList, hhmm } from '../kul.js?v=1';
 
 /* ---------- Inläsning ---------- */
 
@@ -18,7 +20,7 @@ function toMessage(m) {
   const t = +(m.timestamp_ms ?? m.timestamp);
   if (!by || !t || m.isUnsent || m.is_unsent) return null;
   let text = fix(m.content ?? m.text ?? '').trim();
-  if (REACT.test(text)) return null;
+  if (!m.wa && REACT.test(text)) return null;
   const media = Array.isArray(m.media) ? m.media.map((x) => String(x.uri || '')) : [];
   const ext = (re) => media.filter((u) => re.test(u)).length;
   const link = String(m.share?.link || (/^https?:\/\/(www\.)?(instagram|tiktok)\.\S+$/i.test(text) ? text : ''));
@@ -30,6 +32,7 @@ function toMessage(m) {
     share: m.share || link ? 1 : 0, reel: /\/reels?\/|tiktok\./i.test(link) ? 1 : 0,
     react: (m.reactions || []).map((r) => ({ e: fix(r.reaction).trim(), by: fix(r.actor).trim() })).filter((r) => r.e),
   };
+  if (m.wa) { for (const k of ['photo', 'video', 'voice']) o[k] += m[k] || 0; o.media = m.lost || m.sticker || m.gif ? 1 : 0; for (const k of ['del', 'edit', 'poll', 'tags']) if (m[k]) o[k] = m[k]; o.text = text; return o; }
   const rich = o.photo + o.video + o.voice + o.share;
   if (ATTACH.test(text) && text.length < 90 + by.length) text = '';
   const own = text.toLowerCase().startsWith(by.toLowerCase() + ' ') || /^(you|du) /i.test(text);
@@ -39,29 +42,30 @@ function toMessage(m) {
 }
 
 export async function readFiles(files, onStep = () => {}) {
-  const entries = []; let html = false;
+  const entries = [], chats = []; let html = false;
   for (const f of files) {
     if (/\.json$/i.test(f.name)) entries.push({ name: f.webkitRelativePath || f.name, text: () => f.text() });
     else if (/\.html?$/i.test(f.name)) html = true;
+    else if (/\.txt$/i.test(f.name) || f.type === 'text/plain') chats.push({ chat: f.name, text: () => f.text() });
     else {
-      const l = await listZip(f);
+      const l = await listZip(f); chats.push(...fromZip(l, f.name));
       entries.push(...l.filter((e) => /\.json$/i.test(e.name)));
       if (l.some((e) => /message_\d+\.html$/i.test(e.name))) html = true;
     }
   }
   const inbox = entries.filter((e) => /(^|\/)message_\d+\.json$/i.test(e.name));
-  const use = inbox.length ? inbox : entries;
+  const use = [...(inbox.length ? inbox : entries), ...chats];
   const threads = new Map(), seen = new Set();
   for (let i = 0; i < use.length; i++) {
     if (i % 8 === 0) { onStep(i / use.length); await new Promise((r) => setTimeout(r)); }
-    let j; try { j = JSON.parse(await use[i].text()); } catch (e) { if (e.message === 'låst-zip') throw e; continue; }
+    let j; try { const s = await use[i].text(); j = use[i].chat ? readWhatsApp(s, use[i].chat) : JSON.parse(s); } catch (e) { if (e.message === 'låst-zip') throw e; continue; }
     if (!j || !Array.isArray(j.messages) || !Array.isArray(j.participants)) continue;
     const people = j.participants.map((p) => fix(typeof p === 'string' ? p : p?.name).trim()).filter(Boolean);
     const title = fix(j.title ?? j.threadName ?? '').replace(/_\d+$/, '').trim();
-    const dir = use[i].name.replace(/[^/]*$/, '');
+    const dir = (use[i].name || '').replace(/[^/]*$/, '');
     const key = j.thread_path || (/message_\d+\.json$/i.test(use[i].name) && dir) || title + '|' + people.join();
     let th = threads.get(key);
-    if (!th) threads.set(key, th = { key, title: title || people.join(', '), people: new Set(), msgs: [] });
+    if (!th) threads.set(key, th = { key, title: title || people.join(', '), people: new Set(), msgs: [], wa: !!j.wa, coarse: !!j.coarse, isGroup: !!j.group });
     people.forEach((p) => th.people.add(p));
     for (const raw of j.messages) {
       const m = toMessage(raw); if (!m) continue;
@@ -71,8 +75,8 @@ export async function readFiles(files, onStep = () => {}) {
     }
   }
   const list = [...threads.values()].filter((t) => t.msgs.length);
-  if (!list.length) throw new Error(html ? 'html' : 'tomt');
-  for (const t of list) { t.msgs.sort((a, b) => a.t - b.t); t.group = new Set([...t.people, ...t.msgs.map((m) => m.by)]).size > 2; }
+  if (!list.length) throw new Error(html ? 'html' : chats.length ? 'inte-whatsapp' : 'tomt');
+  for (const t of list) { t.msgs.sort((a, b) => a.t - b.t); t.group = new Set([...t.people, ...t.msgs.map((m) => m.by)]).size > 2 || t.isGroup; }
   return list.sort((a, b) => b.group - a.group || b.msgs.length - a.msgs.length);
 }
 
@@ -106,7 +110,7 @@ export function analyse(th, year, others = []) {
   const ms = th.msgs.filter((m) => m.t >= from && m.t < to);
   const P = new Map();
   const person = (n) => {
-    if (!P.has(n)) P.set(n, { id: n, n: 0, words: 0, photos: 0, voice: 0, shares: 0, reels: 0, night: 0, morning: 0, weekend: 0, laughs: 0, gives: 0, q: 0, caps: 0, emoji: 0, kills: 0, starts: 0, emo: new Map(), quick: [], streak: 0, days: new Set(), hours: Array(24).fill(0) });
+    if (!P.has(n)) P.set(n, { id: n, n: 0, words: 0, media: 0, photos: 0, voice: 0, shares: 0, reels: 0, night: 0, morning: 0, weekend: 0, laughs: 0, gives: 0, q: 0, caps: 0, emoji: 0, kills: 0, starts: 0, emo: new Map(), quick: [], streak: 0, days: new Set(), hours: Array(24).fill(0) });
     return P.get(n);
   };
   const active = new Set(ms.map((m) => m.by));
@@ -115,16 +119,16 @@ export function analyse(th, year, others = []) {
 
   const nDays = Math.round((Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / DAY);
   const days = Array(nDays).fill(0), emo = new Map();
-  const S = { photos: 0, videos: 0, voice: 0, shares: 0, reels: 0, words: 0, reactions: 0 };
+  const S = { media: 0, photos: 0, videos: 0, voice: 0, shares: 0, reels: 0, words: 0, reactions: 0 };
   let run = 0, gap = null;
   ms.forEach((m, i) => {
     const p = person(m.by), d = new Date(m.t), h = d.getHours(), w = wordsOf(m.text), prev = ms[i - 1];
-    p.n++; p.words += w.length; p.photos += m.photo + m.video; p.voice += m.voice; p.shares += m.share; p.reels += m.reel; p.hours[h]++;
+    p.n++; p.media += m.media || 0; p.words += w.length; p.photos += m.photo + m.video; p.voice += m.voice; p.shares += m.share; p.reels += m.reel; p.hours[h]++;
     if (h < 5) p.night++; if (h >= 5 && h < 8) p.morning++; if (d.getDay() % 6 === 0) p.weekend++;
     if (m.text.includes('?')) p.q++;
     if (/\p{Lu}{3}/u.test(m.text) && m.text === m.text.toUpperCase()) p.caps++;
     const di = dayIndex(m.t, year); days[di]++; p.days.add(di);
-    S.photos += m.photo; S.videos += m.video; S.voice += m.voice; S.shares += m.share; S.reels += m.reel; S.words += w.length;
+    S.photos += m.photo; S.media += m.media || 0; S.videos += m.video; S.voice += m.voice; S.shares += m.share; S.reels += m.reel; S.words += w.length;
     for (const e of emojis(m.text)) { count(emo, e); count(p.emo, e); p.emoji++; }
     for (const r of m.react) {
       count(emo, plain(r.e)); S.reactions++;
@@ -135,23 +139,27 @@ export function analyse(th, year, others = []) {
     if (prev) {
       const g = m.t - prev.t;
       if (g >= SILENT) { person(prev.by).kills++; p.starts++; }
-      if (g < 2 * HOUR && prev.by !== m.by) p.quick.push(g);
+      if (g < 2 * HOUR && prev.by !== m.by) p.quick.push(th.coarse && g < 6e4 ? 29999 : g);
       if (!gap || g > gap.ms) gap = { ms: g, from: prev.t, to: m.t, last: prev.by, broke: m.by };
     }
   });
   const people = [...P.values()].sort((a, b) => b.n - a.n);
   for (const p of people) { p.quick.sort((a, b) => a - b); p.reply = p.quick.length >= 10 ? p.quick[p.quick.length >> 1] : null; p.days = p.days.size; }
 
+  const F = addFun(newFun(), ms, { group: P.size > 2, names: new Set(P.keys()), end: Math.min(to, Date.now()) });
+  for (const p of people) { Object.assign(p, { fun: F.per.get(p.id) || {} }); if (!S.reactions) p.laughs = p.fun.cracks || 0; }
   const { words, sayings } = language(ms, others.filter((o) => o !== th));
-  const best = ms.filter((m) => m.react.length > 1 && m.text && m.text.length <= 220).sort((a, b) => b.react.length - a.react.length || a.text.length - b.text.length).slice(0, 12)
+  const best = !S.reactions ? ms.filter((m) => m.hit > 1 && m.text.length > 7 && m.text.length <= 220 && !/https?:/.test(m.text)).sort((a, b) => b.hit - a.hit || a.text.length - b.text.length).slice(0, 12).map((m) => ({ by: m.by, t: m.t, text: m.text, n: m.hit, e: [], laughed: true })) : ms.filter((m) => m.react.length > 1 && m.text && m.text.length <= 220).sort((a, b) => b.react.length - a.react.length || a.text.length - b.text.length).slice(0, 12)
     .map((m) => ({ by: m.by, t: m.t, text: m.text, n: m.react.length, e: ranked(m.react.reduce((k, r) => (count(k, plain(r.e)), k), new Map())).slice(0, 4) }));
   const peak = days.reduce((a, c, i) => (c > days[a] ? i : a), 0);
   const act = people.filter((p) => p.n);
   const night = top(act, (p) => p.night), kill = top(act, (p) => p.kills), fun = top(act, (p) => p.laughs), emo1 = top(act, (p) => p.emoji);
+  const champ = (k, min = 3) => { const l = act.filter((p) => p.fun[k] >= min).sort((a, b) => b.fun[k] - a.fun[k]); return l.length ? { p: l[0], n: l[0].fun[k], second: l[1] ? { id: l[1].id, n: l[1].fun[k] } : null } : null; }, pair = P.size > 2 ? pairList(F, 2) : [];
   // Saknar filen länkar till reels räknas alla delade inlägg i stället.
   const isReel = S.reels >= 3, sk = isReel ? 'reels' : 'shares', sharer = top(act, (p) => p[sk]);
   const R = {
-    group: th.title, year, total: ms.length, people, ...S, days, activeDays: days.filter(Boolean).length,
+    group: th.title, year, wa: !!th.wa, noReact: !S.reactions,
+    pair: pair[0]?.n >= 10 ? { ...pair[0], second: pair[1] || null } : null, work: (() => { const p = top(act.filter((p) => p.n >= 20 && p.fun.work >= 10), (p) => p.fun.work / p.n); return p ? { p, n: p.fun.work, pct: Math.round((100 * p.fun.work) / p.n) } : null; })(), late: champ('late'), ignored: champ('ignored'), regret: champ('del', 2), soon: F.sum.soon, haha: F.haha && { ...F.haha, by: F.haha.m.by }, latest: F.latest && { by: F.latest.m.by, at: hhmm(F.latest.v), t: F.latest.m.t }, total: ms.length, people, ...S, days, activeDays: days.filter(Boolean).length,
     night: night?.night >= 5 ? night : null, emojier: emo1?.emoji >= 3 ? { p: emo1, n: emo1.emoji, top: ranked(emo1.emo).slice(0, 7).map((x) => x[0]), second: act.filter((p) => p !== emo1 && p.emoji).sort((a, b) => b.emoji - a.emoji)[0] || null } : null, ghost: people.length > 2 ? people[people.length - 1] : null,
     reeler: sharer?.[sk] >= 3 ? { p: sharer, n: sharer[sk], all: S[sk], word: isReel ? 'reels' : 'inlägg', second: act.filter((p) => p !== sharer && p[sk]).sort((a, b) => b[sk] - a[sk]).slice(0, 1).map((p) => ({ id: p.id, n: p[sk] }))[0] } : null,
     funny: fun?.laughs >= 3 ? fun : null, killer: kill?.kills >= 3 ? kill : null,
@@ -163,7 +171,7 @@ export function analyse(th, year, others = []) {
 
 // Gruppens egna ord och uttryck: sådant som återkommer här men varken är vardagssvenska eller lika vanligt i de andra chattarna.
 function language(ms, others) {
-  const parts = (text) => text.split(/[.!?;:()\n]+/).map(wordsOf).filter((a) => a.length);
+  const parts = (text) => text.replace(/https?:\/\/\S+/g, ' ').split(/[.!?;:()\n]+/).map(wordsOf).filter((a) => a.length);
   const docs = ms.filter((m) => m.text).map((m) => ({ by: m.by, day: new Date(m.t).toDateString(), parts: parts(m.text) }));
   const back = others.flatMap((o) => o.msgs.slice(-8000)).filter((m) => m.text).map((m) => parts(m.text));
   // Minst dubbelt så vanligt här som i de andra chattarna, om det finns tillräckligt att jämföra med.
@@ -215,9 +223,11 @@ function titles(R) {
   const T = [
     ['Motorn', (p) => p.n, (p) => num(p.n) + ' meddelanden', 1.1],
     ['Reelsmaskinen', (p) => p.shares, (p) => num(p.shares) + ' delningar', 1.15],
-    ['Fotografen', (p) => p.photos, (p) => num(p.photos) + ' bilder', 1.1],
+    R.photos + R.videos ? ['Fotografen', (p) => p.photos, (p) => num(p.photos) + ' bilder', 1.1] : ['Fotografen', (p) => p.media, (p) => num(p.media) + ' bilder och annat', 1.1],
     ['Poddaren', (p) => p.voice, (p) => num(p.voice) + ' röstmeddelanden', 1.1],
     ['Skrattmagneten', (p) => p.laughs, (p) => num(p.laughs) + ' skratt', 1.15],
+    ...[['Ångerköparen', 'del', 'raderade ', 1.1], ['Tidsoptimisten', 'late', 'sen eller på väg ', 1.05], ['Avbokaren', 'cancel', 'kunde inte ', 1.05], ['Fridstiftaren', 'sorry', 'bad om ursäkt ', 0.95], ['Väckarklockan', 'first', 'först ut ', 0.95], ['Demokraten', 'poll', 'startade omröstning ', 1], ['Petimätern', 'edit', 'ändrade i efterhand ', 0.95], ['Pratar med väggen', 'ignored', 'fick inget svar ', 1]].map(([n, k, s, w]) => [n, (p) => (p.fun[k] >= 3 ? p.fun[k] : 0), (p) => s + num(p.fun[k]) + ' gånger', w]),
+    ['Festprissen', (p) => (p.fun.party >= 10 ? p.fun.party / p.n : 0), (p) => pct(p.fun.party, p.n) + ' på helgnätter', 1], ['Arbetsskygg', (p) => (p.fun.work >= 10 ? p.fun.work / p.n : 0), (p) => pct(p.fun.work, p.n) + ' på arbetstid', 0.95],
     ['Hejaklacken', (p) => p.gives, (p) => num(p.gives) + ' reaktioner', 1],
     ['Konversationsdödaren', (p) => p.kills, (p) => 'sist ut ' + num(p.kills) + ' gånger', 1],
     ['Igångsättaren', (p) => p.starts, (p) => 'bröt tystnaden ' + num(p.starts) + ' gånger', 1],
@@ -229,7 +239,7 @@ function titles(R) {
     ['Frågetecknet', (p) => p.q / p.n, (p) => num(p.q) + ' frågor', 1, 'q'],
     ['CAPS LOCK', (p) => p.caps / p.n, (p) => num(p.caps) + ' gånger i versaler', 1, 'caps'],
     ['Emojifabriken', (p) => p.emoji, (p) => num(p.emoji) + ' emojis', 1, 'emoji'],
-    ['Snabbskytten', (p) => (p.reply == null ? 0 : 1 / (p.reply + 5000)), (p) => 'svarar på ' + (p.reply < 9e4 ? Math.max(1, Math.round(p.reply / 1000)) + ' sekunder' : Math.round(p.reply / 6e4) + ' minuter'), 0.95],
+    ['Snabbskytten', (p) => (p.reply == null ? 0 : 1 / (p.reply + 5000)), (p) => (p.reply === 29999 ? 'svarar inom en minut' : 'svarar på ' + (p.reply < 9e4 ? Math.max(1, Math.round(p.reply / 1000)) + ' sekunder' : Math.round(p.reply / 6e4) + ' minuter')), 0.95],
     ['Monologen', (p) => p.streak, (p) => num(p.streak) + ' meddelanden i rad', 0.9],
     ['Inventarien', (p) => p.days, (p) => 'här ' + num(p.days) + ' dagar', 0.9],
   ];

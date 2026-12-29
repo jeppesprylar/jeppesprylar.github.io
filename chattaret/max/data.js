@@ -1,4 +1,5 @@
-import { listZip } from './zip.js?v=5';
+import { listZip } from './zip.js?v=6';
+import { readWhatsApp, fromZip } from '../wa.js?v=1';
 const strict = new TextDecoder('utf-8', { fatal: true });
 // Instagram skriver å, ä, ö och emojis som felkodade tecken. Rätta bara när det verkligen är så.
 export function fix(s) {
@@ -30,7 +31,7 @@ function toMessage(m) {
   const by = fix(m.sender_name ?? m.senderName ?? '').trim(), t = +(m.timestamp_ms ?? m.timestamp);
   if (!by || !t || m.isUnsent || m.is_unsent) return null;
   let text = fix(m.content ?? m.text ?? '').trim();
-  if (REACT.test(text)) return null;
+  if (!m.wa && REACT.test(text)) return null;
   const media = Array.isArray(m.media) ? m.media.map((x) => String(x.uri || '')) : [], pics = [...(m.photos || []).map((x) => String(x.uri || '')), ...media.filter((u) => /\.(jpe?g|png|webp|heic|gif)$/i.test(u))];
   const url = String(m.share?.link || text.match(/https?:\/\/[^\s<>"]+/i)?.[0] || ''), host = url && hostOf(url), giphy = /(^|\.)(giphy|tenor)\.com$/.test(host);
   const voices = [...(m.audio_files || []).map((x) => String(x.uri || '')), ...media.filter((u) => /\.(m4a|aac|mp3|wav|ogg|opus)$/i.test(u))];
@@ -40,6 +41,7 @@ function toMessage(m) {
     voice: voices.length, uris: voices.length ? voices : null, sec: 0, host: giphy ? '' : host, reel: /\/reels?\/|tiktok\./i.test(url) ? 1 : 0, link: host && !giphy ? 1 : 0, share: m.share && !giphy ? 1 : 0,
     react: m.reactions?.length ? m.reactions.map((r) => ({ e: plain(fix(r.reaction).trim()), by: fix(r.actor).trim() })).filter((r) => r.e) : NONE,
   };
+  if (m.wa) { for (const k of ['photo', 'video', 'voice', 'gif', 'sticker']) o[k] += m[k] || 0; for (const k of ['lost', 'del', 'edit', 'poll', 'tags']) if (m[k]) o[k] = m[k]; o.text = text; return o; }
   const rich = o.photo + o.video + o.voice + o.share + o.link + o.gif + o.sticker;
   if (ATTACH.test(text) && text.length < 90 + by.length) text = '';
   const own = text.toLowerCase().startsWith(by.toLowerCase() + ' ') || /^(you|du) /i.test(text);
@@ -62,32 +64,33 @@ export function audioSeconds(b) {
 }
 
 export async function readFiles(files, onStep = () => {}) {
-  const entries = []; let html = false; const sounds = new Map();
+  const entries = [], chats = []; let html = false; const sounds = new Map();
   const tail = (u) => u.split('/').slice(-3).join('/');
   for (const f of files) {
     if (/\.json$/i.test(f.name)) entries.push({ name: f.webkitRelativePath || f.name, text: () => f.text() });
     else if (/\.html?$/i.test(f.name)) html = true;
+    else if (/\.txt$/i.test(f.name) || f.type === 'text/plain') chats.push({ chat: f.name, text: () => f.text() });
     else {
-      const l = await listZip(f);
+      const l = await listZip(f); chats.push(...fromZip(l, f.name));
       for (const e of l) if (/\.json$/i.test(e.name)) entries.push(e); else if (/\/audio\/|\.(m4a|aac|wav)$/i.test(e.name)) sounds.set(tail(e.name), e);
       if (l.some((e) => /message_\d+\.html$/i.test(e.name))) html = true;
     }
   }
-  const inbox = entries.filter((e) => /(^|\/)message_\d+\.json$/i.test(e.name)), use = inbox.length ? inbox : entries, threads = new Map(), seen = new Set();
+  const inbox = entries.filter((e) => /(^|\/)message_\d+\.json$/i.test(e.name)), use = [...(inbox.length ? inbox : entries), ...chats], threads = new Map(), seen = new Set();
   for (let i = 0; i < use.length; i++) {
     if (i % 8 === 0) { onStep('chattar', i / use.length); await new Promise((r) => setTimeout(r)); }
-    let j; try { j = JSON.parse(await use[i].text()); } catch (e) { if (e.message === 'låst-zip') throw e; continue; }
+    let j; try { const s = await use[i].text(); j = use[i].chat ? readWhatsApp(s, use[i].chat) : JSON.parse(s); } catch (e) { if (e.message === 'låst-zip') throw e; continue; }
     if (!j || !Array.isArray(j.messages) || !Array.isArray(j.participants)) continue;
-    const people = j.participants.map((p) => fix(typeof p === 'string' ? p : p?.name).trim()).filter(Boolean), title = fix(j.title ?? j.threadName ?? '').replace(/_\d+$/, '').trim(), dir = use[i].name.replace(/[^/]*$/, '');
+    const people = j.participants.map((p) => fix(typeof p === 'string' ? p : p?.name).trim()).filter(Boolean), title = fix(j.title ?? j.threadName ?? '').replace(/_\d+$/, '').trim(), dir = (use[i].name || '').replace(/[^/]*$/, '');
     const key = j.thread_path || (/message_\d+\.json$/i.test(use[i].name) && dir) || title + '|' + people.join();
-    let th = threads.get(key); if (!th) threads.set(key, th = { key, title: title || people.join(', '), people: new Set(), msgs: [] });
+    let th = threads.get(key); if (!th) threads.set(key, th = { key, title: title || people.join(', '), people: new Set(), msgs: [], wa: !!j.wa, coarse: !!j.coarse, isGroup: !!j.group });
     people.forEach((p) => th.people.add(p));
     for (const raw of j.messages) { const m = toMessage(raw); if (!m) continue; const id = key + '|' + m.t + '|' + m.by + '|' + m.text; if (seen.has(id)) continue; seen.add(id); enrich(m, th); th.msgs.push(m); }
   }
   seen.clear(); pool.clear();
   const list = [...threads.values()].filter((t) => t.msgs.length);
-  if (!list.length) throw new Error(html ? 'html' : 'tomt');
-  for (const t of list) { t.msgs.sort((a, b) => a.t - b.t); t.members = new Set([...t.people, ...t.msgs.map((m) => m.by)]); t.group = t.members.size > 2; }
+  if (!list.length) throw new Error(html ? 'html' : chats.length ? 'inte-whatsapp' : 'tomt');
+  for (const t of list) { t.msgs.sort((a, b) => a.t - b.t); t.members = new Set([...t.people, ...t.msgs.map((m) => m.by)]); t.group = t.members.size > 2 || t.isGroup; }
   const voice = list.flatMap((t) => t.msgs.filter((m) => m.uris && sounds.size)); let k = 0;
   await Promise.all(Array.from({ length: 6 }, async () => { while (k < voice.length) { const m = voice[k++]; if (k % 40 === 0) onStep('röstmeddelanden', k / voice.length); for (const u of m.uris) { const e = sounds.get(tail(u)); if (e && e.size < 5e7) try { m.sec += audioSeconds(await e.bytes()); } catch { /* okänd längd */ } } } }));
   return list.sort((a, b) => b.msgs.length - a.msgs.length);

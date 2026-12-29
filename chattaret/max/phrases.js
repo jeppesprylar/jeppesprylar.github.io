@@ -1,7 +1,7 @@
-import { STOP, COMMON, wordsOf } from './data.js?v=5';
+import { STOP, COMMON, wordsOf } from './data.js?v=6';
 const count = (m, k, n = 1) => m.set(k, (m.get(k) || 0) + n), ranked = (m) => [...m].sort((a, b) => b[1] - a[1]);
 const POLITE = /grattis|födelsedag|god jul|gott nytt|god natt|god morgon|trevlig helg|tack (så|för)|tack snälla|hur mår|hur är läget|vad händer|vad gör/;
-const parts = (t) => t.split(/[.!?;:()\n]+/).map(wordsOf).filter((a) => a.length);
+const parts = (t) => t.replace(/https?:\/\/\S+/g, ' ').split(/[.!?;:()\n]+/).map(wordsOf).filter((a) => a.length);
 // Uttryck på två till sex ord som upprepas av minst "minWho" personer. Med jämförelsechattar faller sådant bort som är lika vanligt där.
 export function phrases(ms, others = [], { minWho = 2, plain = false, max = 20 } = {}) {
   const docs = ms.filter((m) => m.text).slice(-60000).map((m) => ({ by: m.by, day: m.d, parts: parts(m.text) })), back = others.filter((m) => m.text).slice(-40000).map((m) => parts(m.text));

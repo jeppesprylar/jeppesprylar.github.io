@@ -1,7 +1,7 @@
-import { plan, length, draw } from './scenes.js?v=5';
-import { render as music, decode, cutSong } from './music.js?v=5';
-import { make, can4k } from './video.js?v=5';
-import { h, icon } from './panels.js?v=5';
+import { plan, length, draw } from './scenes.js?v=6';
+import { render as music, decode, cutSong } from './music.js?v=6';
+import { make, can4k } from './video.js?v=6';
+import { h, icon } from './panels.js?v=6';
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 let own = null, ownName = '', ownId = 0, mus = 'app', from = 0; // låten finns kvar när man byter vy
 export function player(root, c, title) {

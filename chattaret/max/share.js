@@ -1,7 +1,7 @@
-import { deck } from './views.js?v=5';
-import { still } from './paint.js?v=5';
-import { h, icon } from './panels.js?v=5';
-import { num } from './fmt.js?v=5';
+import { deck } from './views.js?v=6';
+import { still } from './paint.js?v=6';
+import { h, icon } from './panels.js?v=6';
+import { num } from './fmt.js?v=6';
 const MAX = 10; // fler bilder än så tar webbläsaren inte i en delning
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'chatt';
 const TAB = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
@@ -27,7 +27,7 @@ export function sharer(root, c, threads) {
   (async () => {
     say('Gör bilderna …'); await document.fonts.ready; const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1920;
     for (let i = 0; i < D.length && !dead; i++) { still(cv, { ...D[i], sub: `${c.scopeName}, ${when}` }, 'Chattåret MAX'); const b = jpeg(cv); if (!b) { say('Det gick inte att göra bilderna. Stäng andra flikar och försök igen.'); return; } files[i] = new File([b], `${slug(c.scopeName)}-${String(i + 1).padStart(2, '0')}-${slug(D[i].name)}.jpg`, { type: 'image/jpeg' }); const u = URL.createObjectURL(files[i]); urls.push(u); root.querySelectorAll('.pic')[i].append(Object.assign(new Image(), { src: u, alt: '' })); await new Promise((r) => setTimeout(r)); }
-    if (dead) return; ready = true; say(can ? 'Tryck på Dela och välj Instagram och gruppen. Finns inte gruppen i menyn sparar du bilderna och lägger in dem i chatten.' : 'Den här webbläsaren kan inte dela bilder direkt. Spara dem och lägg in dem i chatten.'); ui();
+    if (dead) return; ready = true; say(can ? `Tryck på Dela och välj ${c.S.wa ? 'WhatsApp' : 'Instagram'} och gruppen. Finns inte gruppen i menyn sparar du bilderna och lägger in dem i chatten.` : 'Den här webbläsaren kan inte dela bilder direkt. Spara dem och lägg in dem i chatten.'); ui();
   })().catch((e) => { console.warn(e); say('Det gick inte att göra bilderna. Prova att ladda om sidan.'); });
   q('.s').onclick = async () => { try { await navigator.share({ files: chosen() }); } catch (e) { if (e.name !== 'AbortError') say('Det gick inte att dela. Tryck på Spara bilderna i stället.'); } };
   q('.z').onclick = async () => { const l = chosen(), f = l.length === 1 ? l[0] : new File([await zip(l)], `${slug(c.scopeName)}-${slug(String(when))}.zip`, { type: 'application/zip' }), u = URL.createObjectURL(f); Object.assign(document.createElement('a'), { href: u, download: f.name }).click(); setTimeout(() => URL.revokeObjectURL(u), 6e4); say(l.length > 1 ? 'Bilderna sparas i en zip-fil bland dina hämtade filer.' : 'Bilden sparas bland dina hämtade filer.'); };

@@ -1,4 +1,4 @@
-import { BEAT, BAR, length } from './scenes.js?v=6';
+import { BEAT, BAR, length } from './scenes.js?v=7';
 // Egen låt som skrivs efter kortens ordning. Inga inspelningar, så inget att betala rättigheter för.
 const f = (n) => 440 * 2 ** ((n - 69) / 12);
 const CH = [[57, 60, 64], [53, 57, 60], [48, 55, 64], [55, 59, 62]];

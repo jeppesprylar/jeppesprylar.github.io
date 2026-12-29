@@ -1,14 +1,14 @@
-import { readFiles, yearsOf, analyse, num } from './data.js?v=6';
-import { CARDS, plan, length, draw, colorAt } from './scenes.js?v=6';
-import { render, decode, cutSong } from './music.js?v=6';
-import { make } from './video.js?v=6';
+import { readFiles, yearsOf, analyse, num } from './data.js?v=7';
+import { CARDS, plan, length, draw, colorAt } from './scenes.js?v=7';
+import { render, decode, cutSong } from './music.js?v=7';
+import { make } from './video.js?v=7';
 const $ = (id) => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
 let threads = [], th = null, R = null, P = [], off = new Set(), names = new Map(), titles = new Map(), bestAt = 0, noWord = new Set(), group = '';
 let ac = null, song = null, songKey = '', src = null, t0 = 0, pos = 1.6, playing = false, job = null, result = null, url = '', wantPlay = 0;
 const D = { get R() { return R; }, get group() { return group || 'Gruppen'; }, name: (id) => names.get(id) || id, title: (id) => titles.get(id) || R.people.find((p) => p.id === id)?.title || '', color: (id) => colorAt(Math.max(0, R.people.findIndex((p) => p.id === id))), best: () => R.best[bestAt % R.best.length], words: () => R.words.filter((w) => !noWord.has(w.w)), sayings: () => R.sayings.filter((w) => !noWord.has(w.w)) };
 const show = (id) => { for (const s of ['start', 'pick', 'edit']) $(s).hidden = s !== id; $('restart').hidden = id === 'start'; scrollTo(0, 0); };
-const ERR = { html: 'Filen är i HTML-format. Beställ en ny från Instagram och välj JSON.', tomt: 'Hittade inga meddelanden i filen. Kontrollera att Meddelanden var valt när du beställde den.', 'trasig-zip': 'Filen går inte att öppna. Den kan ha laddats ner halvvägs, så prova att ladda ner den igen.', 'låst-zip': 'Zip-filen är låst med lösenord. Packa upp den och välj message-filerna i stället.' };
+const ERR = { html: 'Filen är i HTML-format. Beställ en ny från Instagram och välj JSON.', tomt: 'Hittade inga meddelanden i filen. Kommer den från Instagram, kontrollera att Meddelanden var valt när du beställde den.', 'inte-whatsapp': 'Textfilen ser inte ut som en exporterad WhatsApp-chatt. Öppna gruppen i WhatsApp och välj Exportera chatt.', 'trasig-zip': 'Filen går inte att öppna. Den kan ha laddats ner halvvägs, så prova att ladda ner den igen.', 'låst-zip': 'Zip-filen är låst med lösenord. Packa upp den och välj message-filerna i stället.' };
 
 async function load(files) {
   if (!files.length) return;
@@ -76,7 +76,7 @@ async function create() {
 }
 $('file').onchange = async (e) => { await load([...e.target.files]); e.target.value = ''; };
 for (const n of ['dragover', 'dragleave', 'drop']) addEventListener(n, (e) => { e.preventDefault(); $('drop').classList.toggle('over', n === 'dragover'); if (n === 'drop' && !$('start').hidden) load([...e.dataTransfer.files]); });
-$('demo').onclick = async () => { const { demoFiles } = await import('./demo.js?v=6'); load(demoFiles(new Date().getMonth() < 2 ? new Date().getFullYear() - 1 : new Date().getFullYear())); };
+$('demo').onclick = async () => { const { demoFiles } = await import('./demo.js?v=7'); load(demoFiles(new Date().getMonth() < 2 ? new Date().getFullYear() - 1 : new Date().getFullYear())); };
 $('restart').onclick = () => { pause(); job?.abort(); if (!$('edit').hidden && threads.length > 1) show('pick'); else { threads = []; th = R = null; have = null; hub?.loaded(null); show('start'); } };
 // Som en story: tryck på sidorna för att bläddra, håll kvar för att pausa.
 const now = () => Math.max(0, P.findLastIndex((c) => pos >= c.start));

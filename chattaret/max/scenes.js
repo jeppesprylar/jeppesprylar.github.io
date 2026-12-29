@@ -1,7 +1,7 @@
-import { cover, W, H, T, back, head, paint, pop, at, out, cl } from './paint.js?v=5';
-import { awardList, bff, topics, quotes } from './views.js?v=5';
-import { members, topQuote, cloud, tiles, ranks, records, HOURS } from './views.js?v=5';
-import { num } from './fmt.js?v=5';
+import { cover, W, H, T, back, head, paint, pop, at, out, cl } from './paint.js?v=6';
+import { awardList, bff, topics, quotes } from './views.js?v=6';
+import { duos, oddities, members, topQuote, cloud, tiles, ranks, records, HOURS } from './views.js?v=6';
+import { num } from './fmt.js?v=6';
 export { W, H };
 export const BEAT = 60 / 140, BAR = BEAT * 4;
 // Varje kort: rubrik, vad som ritas och vilken stämning musiken har.
@@ -21,8 +21,11 @@ export function plan(c) {
     best && { id: 'citat', name: 'Citatet', bars: 3, mood: 'light', title: 'Årets citat', kind: 'quote', data: best.q },
     pick(['talk', 'night', 'speed', 'reel', 'love', 'fun', 'emoji', 'ice']).length > 1 && { id: 'fame', name: 'Hall of Fame', bars: 4, mood: 'full', title: 'Hall of Fame', kind: 'awards', data: pick(['talk', 'night', 'speed', 'reel', 'love', 'fun', 'emoji', 'ice']) },
     c.single && { id: 'alla', name: 'Alla i chatten', bars: 4, mood: 'full', title: 'Alla i chatten', kind: 'kv', data: members(c).slice(0, 11) },
+    c.single && duos(c).length > 1 && { id: 'par', name: 'Radarparen', bars: 3, mood: 'light', title: 'Radarparen', sub: 'Svarar varandra inom fem minuter', kind: 'rank', data: duos(c, 5) },
+    pick(['late', 'wall', 'work', 'delete', 'cancel', 'party', 'first', 'sorry']).length > 1 && { id: 'fame2', name: 'Fler utmärkelser', bars: 4, mood: 'full', title: 'Ingen bad om de här', kind: 'awards', data: pick(['late', 'wall', 'work', 'delete', 'cancel', 'party', 'first', 'sorry']).slice(0, 8) },
+    oddities(c).length > 3 && { id: 'kuriosa', name: 'Kuriosa', bars: 3, mood: 'full', title: 'Bra att veta', kind: 'kv', data: oddities(c).slice(0, 8) },
     { id: 'rekord', name: 'Rekorden', bars: 3, mood: 'full', title: 'Rekordboken', kind: 'kv', data: records(c, S).filter((_, i) => [0, 1, 2, 4, 7, 8, 10, 11].includes(i)) },
-    { id: 'final', name: 'Avslutningen', bars: 4, mood: 'final', draw(g, t) { const n = [[num(S.n), 'meddelanden'], [num(S.words), 'ord'], [num(S.days.length), 'aktiva dagar'], [num(S.reactions), 'reaktioner']]; T('Det var', W / 2, 330, { size: 90, color: '#c3b8ea', k: pop(at(t, 0, 0.3)) }); T(y, W / 2, 500, { size: 220, max: 920, slant: 0.12, color: '#ffc24d', k: pop(at(t, BEAT, 0.3)) }); n.forEach(([a, b], i) => { const k = pop(at(t, BEAT * (2.5 + i), 0.3)); T(a, W / 2, 740 + i * 215, { size: 140, k }); T(b, W / 2, 840 + i * 215, { size: 50, color: '#ff9fdc', k }); }); } },
+    { id: 'final', name: 'Avslutningen', bars: 4, mood: 'final', draw(g, t) { const n = [[num(S.n), 'meddelanden'], [num(S.words), 'ord'], [num(S.days.length), 'aktiva dagar'], S.reactions ? [num(S.reactions), 'reaktioner'] : [num(S.emo.reduce((a, x) => a + x[1], 0)), 'emojis']]; T('Det var', W / 2, 330, { size: 90, color: '#c3b8ea', k: pop(at(t, 0, 0.3)) }); T(y, W / 2, 500, { size: 220, max: 920, slant: 0.12, color: '#ffc24d', k: pop(at(t, BEAT, 0.3)) }); n.forEach(([a, b], i) => { const k = pop(at(t, BEAT * (2.5 + i), 0.3)); T(a, W / 2, 740 + i * 215, { size: 140, k }); T(b, W / 2, 840 + i * 215, { size: 50, color: '#ff9fdc', k }); }); } },
   ].filter((x) => x && !c.off.has(x.id) && !(x.kind && Array.isArray(x.data) && !x.data.length));
   let s = 0; return L.map((x, i) => { const o = { ...x, tone: i, start: s, dur: x.bars * BAR }; s += o.dur; return o; });
 }
